@@ -322,6 +322,14 @@ pub(crate) fn room_across(ctx: &egui::Context) -> f32 {
     (ctx.content_rect().width() - 2.0 * DIALOG_SCREEN_MARGIN - DIALOG_PADDING).max(1.0)
 }
 
+/// The share of the window a dialog may take: all but its margins, where the framework's own is four fifths.
+pub(crate) fn window_share(screen: egui::Rect) -> craft::ui::contract::overlay::ViewportShare {
+    craft::ui::contract::overlay::ViewportShare::new(
+        (1.0 - 2.0 * DIALOG_SCREEN_MARGIN / screen.width().max(1.0)).clamp(0.5, 1.0),
+        (1.0 - 2.0 * DIALOG_SCREEN_MARGIN / screen.height().max(1.0)).clamp(0.5, 1.0),
+    )
+}
+
 /// The places on the window's dialog stack, bottom first: the framework stacks the modal layers shown at them in this
 /// order, whichever appeared or was pressed last. The app's dialog, then the blocking library window, then a quit
 /// prompt or settings notice, and the file browser any of them may have opened.
@@ -615,15 +623,11 @@ fn shell(app: &mut LightcraftApp, host: &mut egui::Ui, blocked: bool) {
     }
     // Every dialog may take the window less its margins (#781), as the old window did, rather than the framework's
     // share of it: Settings' pages and the Print layout are as wide as they were.
-    let share = craft::ui::contract::overlay::ViewportShare::new(
-        (1.0 - 2.0 * DIALOG_SCREEN_MARGIN / screen.width().max(1.0)).clamp(0.5, 1.0),
-        (1.0 - 2.0 * DIALOG_SCREEN_MARGIN / screen.height().max(1.0)).clamp(0.5, 1.0),
-    );
     // The app dims the window under the dialog itself ("dialog-dim" above), leaving the integrated title bar lit like a
     // macOS sheet: the framework's own scrim would dim the bar too.
     dialog = dialog
         .backdrop(craft::ui::runtime::overlay::Backdrop::None)
-        .overlay(|overlay| overlay.fit(craft::ui::contract::overlay::OverlayFit::ContentCapped(share)));
+        .overlay(|overlay| overlay.fit(craft::ui::contract::overlay::OverlayFit::ContentCapped(window_share(screen))));
     // Return presses OK in a dialog without a text field of its own (Lightroom's default button); a dialog with a
     // field confirms from the field.
     dialog = dialog.close_on_enter(return_confirms(&dlg));

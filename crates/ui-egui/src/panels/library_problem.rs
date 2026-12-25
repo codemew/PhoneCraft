@@ -1131,6 +1131,7 @@ pub(crate) fn blocking_window(
     use craft::ui::runtime::overlay::Backdrop;
     let (mut body, mut footer) = (body, footer);
     let width = width.min(crate::dialogs::room_across(ctx));
+    let share = crate::dialogs::window_share(ctx.content_rect());
     let mut shown = None;
     // The dialog mounts its own modal layer; this area only gives it a parent `Ui`.
     let window = window_id(id);
@@ -1146,7 +1147,7 @@ pub(crate) fn blocking_window(
                     if id == CHOOSER_WINDOW_ID {
                         overlay.focus = overlay.focus.initial(craft::ui::runtime::focus::Initial::Keep);
                     }
-                    overlay
+                    overlay.fit(craft::ui::contract::overlay::OverlayFit::ContentCapped(share))
                 })
                 .footer(|ui, _| footer(ui))
                 .show(ui, |ui, _| {
