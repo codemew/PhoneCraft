@@ -60,6 +60,40 @@ mod tests {
         }
     }
 
+    /// Text drawn without a lookup would still name the original: an update of LightCraft's may bring some.
+    #[test]
+    fn no_window_calls_the_app_by_the_originals_name() {
+        use crate::headless::Headless;
+        use crate::i18n::Locale;
+        use crate::state::Dialog;
+        let mut dialogs = vec![Dialog::About, Dialog::WhatsNew, Dialog::Shortcuts, Dialog::LightroomCatalog { folder: "/a".into(), catalog: None }];
+        dialogs.push(Dialog::SamModel { then: None, error: None });
+        dialogs.push(Dialog::LensDatabase { dir: "/a".into(), mirrors: Vec::new() });
+        dialogs.extend((0..6).map(|page| Dialog::Welcome { page }));
+        dialogs.extend(crate::dialogs::settings::TABS.iter().map(|(tab, _)| Dialog::Settings { tab: (*tab).into() }));
+        let app = crate::LightcraftApp::new(lightcraft_engine::Session::new(), crate::Services { png: None, ..Default::default() });
+        // (tall, so that what a dialog would scroll to is drawn too)
+        let mut h = Headless::new(app, [1300.0, 2400.0], 1.0);
+        for language in [Locale::En, Locale::De] {
+            h.app.ui.language = language;
+            crate::i18n::set_language(language);
+            for dialog in &dialogs {
+                h.app.ui.dialog = Some(dialog.clone());
+                let mut renames = false;
+                for _ in 0..4 {
+                    h.step();
+                }
+                for text in h.painted_text() {
+                    renames |= text.contains(NAME);
+                    let credit = text.contains("ArtCraft") && matches!(dialog, Dialog::About);
+                    assert!(credit || renamed(&text) == text, "{dialog:?} in {language:?}: {text}");
+                }
+                assert!(renames || !matches!(dialog, Dialog::About | Dialog::WhatsNew), "{dialog:?} in {language:?} names the app");
+            }
+        }
+        crate::i18n::set_language(Locale::En);
+    }
+
     #[test]
     fn a_value_in_a_message_keeps_its_name() {
         assert_eq!(filled("Album {name}", "Album LightCraft".into()), "Album LightCraft");
