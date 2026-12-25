@@ -24,6 +24,8 @@ const PERMISSION_CHECK: Duration = Duration::from_millis(500);
 const PLACES_CHECK: Duration = Duration::from_secs(2);
 /// How long the work in progress may take to stop as the app ends.
 const EXIT_WAIT: Duration = Duration::from_secs(3);
+/// How long after a change of the screen its bars may still move.
+const SETTLING: Duration = Duration::from_secs(5);
 
 /// Run the app until it is left for good.
 pub fn run(android: AndroidApp) {
@@ -286,6 +288,9 @@ struct Host {
     first_library: Option<Launch>,
     /// When the places photos can be at were last listed.
     places: Option<Instant>,
+    /// The window, the part of it clear of the system's bars and the scale of the last frame, and when that changed.
+    seen: ([i32; 2], [i32; 4], f32),
+    changed: Instant,
 }
 
 impl Host {
@@ -315,7 +320,19 @@ impl Host {
         }));
         lightcraft_ui_egui::file_browser::install(&mut app);
         let writer = Writer::new(folders.settings.clone(), &app.ui);
-        let mut host = Host { app, android, folders, writer, failing: false, textures, asked: None, first_library: None, places: None };
+        let mut host = Host {
+            app,
+            android,
+            folders,
+            writer,
+            failing: false,
+            textures,
+            asked: None,
+            first_library: None,
+            places: None,
+            seen: Default::default(),
+            changed: Instant::now(),
+        };
         if java::may_use_files() {
             host.open_at_launch();
         } else {
@@ -413,11 +430,16 @@ impl eframe::App for Host {
         let scale = ctx.pixels_per_point();
         if let Some(window) = self.android.native_window() {
             let content = self.android.content_rect();
-            let edges = screen::edges([window.width(), window.height()], [content.left, content.top, content.right, content.bottom]);
-            raw.safe_area_insets = Some(edges.insets(scale));
+            let (size, clear) = ([window.width(), window.height()], [content.left, content.top, content.right, content.bottom]);
+            raw.safe_area_insets = Some(screen::edges(size, clear).insets(scale));
+            if self.seen != (size, clear, scale) {
+                self.seen = (size, clear, scale);
+                self.changed = Instant::now();
+            }
         }
-        // the keyboard slides in and out without an event: look again while something is typed in
-        if ctx.egui_wants_keyboard_input() {
+        // the keyboard slides in and out without an event, and after a fold the bars settle without one: look again
+        // for a while, or for as long as something is typed in
+        if ctx.egui_wants_keyboard_input() || self.changed.elapsed() < SETTLING {
             ctx.request_repaint_after(Duration::from_millis(200));
         }
         // this may be the last frame before Android puts the app away

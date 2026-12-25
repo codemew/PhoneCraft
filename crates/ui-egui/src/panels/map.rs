@@ -1106,6 +1106,14 @@ fn navigate(
         }
     }
 
+    // two fingers move the map and zoom it where they are
+    if let Some(pinch) = crate::touch::pinch(ui.ctx()).filter(|p| canvas_rect.contains(p.center) && !on_open_card(map_ui, carrying, p.center)) {
+        crate::touch::take_pinch(ui.ctx());
+        vp = vp.panned(f64::from(pinch.pan.x), f64::from(pinch.pan.y));
+        let new_zoom = (vp.zoom + f64::from(pinch.zoom).log2()).clamp(min_zoom(max_zoom), max_zoom);
+        vp = vp.zoomed_around(local(pinch.center), new_zoom);
+    }
+
     // a moved pin lands where it is let go (outside the map: nothing changes)
     if canvas_response.drag_stopped()
         && let Some(d) = map_ui.pin_drag.take()

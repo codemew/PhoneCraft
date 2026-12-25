@@ -12,10 +12,11 @@
 //! - a finger moving sideways drags what is under it (a slider, a splitter, a photo onto an album);
 //! - on a [`canvas`] (the photo, the map, a curve) a finger drags in every direction;
 //! - on a [`strip`] (the filmstrip) a finger moving sideways scrolls;
-//! - two fingers pinch and pan: no button goes down, so neither finger paints or drags.
+//! - two fingers pinch and pan ([`pinch`]): no button goes down, so neither finger paints or drags.
 //!
 //! The host turns this on by setting [`crate::LightcraftApp::touch`]; a desktop leaves it off and
-//! nothing here runs. [`egui::Event::Touch`] stays in the input, so egui's pinch keeps working.
+//! nothing here runs. egui itself gets no [`egui::Event::Touch`]: having seen one, every
+//! [`egui::ScrollArea`] takes the drags on it for scrolling, and no slider in it can be moved.
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
@@ -96,6 +97,31 @@ pub(crate) fn surface_at(ctx: &Context, pos: Pos2) -> Option<Surface> {
     list.iter().rev().find(|(l, r, _)| layer.is_none_or(|top| top == *l) && r.contains(pos)).map(|(_, _, s)| *s)
 }
 
+/// What two or more fingers did since the last frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Pinch {
+    /// The middle of the fingers.
+    pub center: Pos2,
+    /// How much further apart they are than before.
+    pub zoom: f32,
+    /// How far their middle moved.
+    pub pan: Vec2,
+}
+
+fn pinch_id() -> egui::Id {
+    egui::Id::unique("touch-pinch")
+}
+
+/// This frame's pinch, until [`take_pinch`].
+pub(crate) fn pinch(ctx: &Context) -> Option<Pinch> {
+    ctx.data(|d| d.get_temp(pinch_id()))
+}
+
+/// The pinch was used: a second pass of this frame must not use it again.
+pub(crate) fn take_pinch(ctx: &Context) {
+    ctx.data_mut(|d| d.remove_temp::<Pinch>(pinch_id()));
+}
+
 type FingerId = (egui::TouchDeviceId, egui::TouchId);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -153,6 +179,8 @@ pub struct Gestures {
     pub on_hold: Option<Box<dyn FnMut()>>,
     phase: Phase,
     fingers: Vec<(FingerId, Pos2)>,
+    /// How many fingers pinched in the last frame, their middle and how far they were from it.
+    pinched: Option<(usize, Pos2, f32)>,
     /// Where the scrolling finger was, for its speed as it lifts.
     trail: VecDeque<(f64, Pos2)>,
     glide: Option<Glide>,
@@ -166,6 +194,7 @@ impl Default for Gestures {
             on_hold: None,
             phase: Phase::Idle,
             fingers: Vec::new(),
+            pinched: None,
             trail: VecDeque::new(),
             glide: None,
             steps: VecDeque::new(),
@@ -179,7 +208,7 @@ impl Gestures {
         Gestures { hold_secs, on_hold: Some(Box::new(on_hold)), ..Default::default() }
     }
 
-    /// Replace the pointer events the window toolkit made from `raw`'s touches with those of the
+    /// Replace `raw`'s touches, and the pointer events the window toolkit made from them, with the
     /// gestures they are part of. `menu_open`: a menu or popup is up. `surface`: what is drawn at a
     /// point ([`surface_at`]).
     pub fn translate(&mut self, ctx: &Context, raw: &mut RawInput, menu_open: bool, surface: impl Fn(Pos2) -> Option<Surface>) {
@@ -195,13 +224,21 @@ impl Gestures {
             .collect();
         // the toolkit's own emulation comes with the touches it is made from; a mouse beside the screen is left alone
         if !touches.is_empty() || !self.fingers.is_empty() {
-            raw.events.retain(|e| !matches!(e, Event::PointerMoved(_) | Event::PointerGone | Event::MouseMoved(_) | Event::PointerButton { .. }));
+            raw.events.retain(|e| {
+                !matches!(e, Event::Touch { .. } | Event::PointerMoved(_) | Event::PointerGone | Event::MouseMoved(_) | Event::PointerButton { .. })
+            });
         }
         for (finger, phase, pos) in touches {
             match phase {
                 TouchPhase::Start => self.down(finger, pos, now, modifiers),
                 TouchPhase::Move => self.moved(finger, pos, now, modifiers, menu_open, &surface),
-                TouchPhase::End => self.up(finger, pos, now, modifiers, false),
+                TouchPhase::End => {
+                    // (a quick flick may lift far from where it landed with no move in between)
+                    if matches!(self.phase, Phase::Undecided { .. } | Phase::Scroll { .. }) {
+                        self.moved(finger, pos, now, modifiers, menu_open, &surface);
+                    }
+                    self.up(finger, pos, now, modifiers, false);
+                }
                 TouchPhase::Cancel => self.up(finger, pos, now, modifiers, true),
             }
         }
@@ -223,6 +260,7 @@ impl Gestures {
                 self.phase = Phase::Held { finger, start };
             }
         }
+        self.pinch_on(ctx);
         self.glide_on(now);
         if let Some(step) = self.steps.pop_front() {
             raw.events.extend(step.events);
@@ -242,6 +280,38 @@ impl Gestures {
         match self.steps.back_mut() {
             Some(step) if !step.sealed => step.events.push(event),
             _ => self.steps.push_back(Step { events: vec![event], sealed: false }),
+        }
+    }
+
+    /// The end of a scroll, in a frame after its last movement: egui forgets how far a frame scrolled when the
+    /// scroll ends in it.
+    fn end_scroll(&mut self, source: MouseWheelSource) {
+        if let Some(step) = self.steps.back_mut() {
+            step.sealed = true;
+        }
+        self.say(wheel(TouchPhase::End, Vec2::ZERO, source));
+    }
+
+    /// Tell what the pinching fingers did since the last frame.
+    fn pinch_on(&mut self, ctx: &Context) {
+        let count = self.fingers.len();
+        let now = self.center().filter(|_| self.phase == Phase::Pinch && count > 1).map(|center| {
+            let apart = self.fingers.iter().map(|(_, p)| p.distance(center)).sum::<f32>() / count as f32;
+            (count, center, apart)
+        });
+        let pinch = match (self.pinched, now) {
+            // (a finger more or less moves the middle, not the photo)
+            (Some((was, from, before)), Some((_, center, apart))) if was == count => {
+                Some(Pinch { center, zoom: if before > 1.0 && apart > 1.0 { apart / before } else { 1.0 }, pan: center - from })
+            }
+            _ => None,
+        };
+        self.pinched = now;
+        match pinch {
+            Some(pinch) => {
+                ctx.data_mut(|d| d.insert_temp(pinch_id(), pinch));
+            }
+            None => take_pinch(ctx),
         }
     }
 
@@ -280,7 +350,7 @@ impl Gestures {
         let Some(known) = self.fingers.iter_mut().find(|(f, _)| *f == finger) else { return };
         known.1 = pos;
         match self.phase {
-            Phase::Undecided { finger: f, start, .. } if f == finger => {
+            Phase::Undecided { finger: f, start, since, .. } if f == finger => {
                 let way = pos - start;
                 if way.length() <= SLOP {
                     return;
@@ -295,7 +365,7 @@ impl Gestures {
                     // the content follows from here, not with a jump over what it took to decide
                     let last = start + way.normalized() * SLOP;
                     self.trail.clear();
-                    self.trail.push_back((now, last));
+                    self.trail.push_back((since, last));
                     self.phase = Phase::Scroll { finger, sideways, last };
                     self.say(wheel(TouchPhase::Start, Vec2::ZERO, MouseWheelSource::Trackpad));
                     self.scroll_to(pos, now);
@@ -354,7 +424,7 @@ impl Gestures {
             }
             Phase::Scroll { finger: f, sideways, .. } if f == finger => {
                 let speed = if cancelled { Vec2::ZERO } else { self.speed(now, sideways) };
-                self.say(wheel(TouchPhase::End, Vec2::ZERO, MouseWheelSource::Trackpad));
+                self.end_scroll(MouseWheelSource::Trackpad);
                 self.trail.clear();
                 if speed.length() >= GLIDE_START {
                     self.say(wheel(TouchPhase::Start, Vec2::ZERO, MouseWheelSource::Momentum));
@@ -411,7 +481,7 @@ impl Gestures {
         }
         if ends {
             self.glide = None;
-            self.say(wheel(TouchPhase::End, Vec2::ZERO, MouseWheelSource::Momentum));
+            self.end_scroll(MouseWheelSource::Momentum);
             self.lifted();
         }
     }

@@ -801,8 +801,9 @@ pub struct GridRow {
 
 /// Two fingers pinching the grid resize its thumbnails, as the bottom bar's slider does.
 fn pinch(app: &mut LightcraftApp, ui: &egui::Ui) {
-    let Some(touch) = ui.input(|i| i.multi_touch()).filter(|t| app.touch.is_some() && ui.max_rect().contains(t.center_pos)) else { return };
-    let size = app.ui.thumb_size * touch.zoom_delta;
+    let Some(pinch) = crate::touch::pinch(ui.ctx()).filter(|p| ui.max_rect().contains(p.center)) else { return };
+    crate::touch::take_pinch(ui.ctx());
+    let size = app.ui.thumb_size * pinch.zoom;
     if size.is_finite() {
         app.ui.thumb_size = size.clamp(crate::state::THUMB_SIZE_MIN, crate::state::THUMB_SIZE_MAX);
     }

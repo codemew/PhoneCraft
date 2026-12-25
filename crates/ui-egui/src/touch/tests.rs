@@ -190,6 +190,24 @@ fn a_flick_glides_to_a_stop_and_a_finger_stops_it_without_a_click() {
     assert_eq!((buttons(&seen), scrolled(&seen)), (vec![], Vec2::ZERO));
 }
 
+/// On a busy phone a whole flick fits between two frames.
+#[test]
+fn a_flick_too_quick_to_be_seen_moving_scrolls_and_clicks_nothing() {
+    let mut s = Screen::new(None);
+    s.frame(vec![touch(0, TouchPhase::Start, AT)]);
+    let to = AT - vec2(0.0, 200.0);
+    let mut seen = s.frame(vec![touch(0, TouchPhase::End, to)]);
+    let at_once = scrolled(&seen).y;
+    seen = s.rest(4.0);
+    assert_eq!(buttons(&seen), []);
+    assert!(at_once < -150.0 && scrolled(&seen).y < -100.0, "{at_once}, then {}", scrolled(&seen));
+
+    seen = s.frame(vec![touch(0, TouchPhase::Start, AT), touch(0, TouchPhase::End, to)]);
+    seen.extend(s.rest(0.3));
+    assert_eq!(buttons(&seen), []);
+    assert!(scrolled(&seen).y < -150.0, "{}", scrolled(&seen));
+}
+
 /// Android takes a touch over for its own gesture (Back from the edge, the notification shade).
 #[test]
 fn a_touch_the_system_takes_over_leaves_nothing_pressed() {
@@ -275,6 +293,19 @@ fn holding_a_photo_in_the_grid_opens_its_menu_and_back_closes_it() {
     assert!(!crate::shortcuts::popup_open(&h.app, &ctx));
     assert_eq!(h.app.ui.view, ViewMode::PhotoGrid);
     assert!(!back(&mut h.app, &ctx, &mut RawInput::default()), "nothing left to close: the app is left");
+}
+
+#[test]
+fn two_quick_taps_open_a_photo() {
+    let mut h = phone(UNFOLDED);
+    let photo = grid(&mut h).center();
+    for phase in [TouchPhase::Start, TouchPhase::End, TouchPhase::Start, TouchPhase::End] {
+        finger(&mut h, phase, photo);
+    }
+    for _ in 0..8 {
+        h.step();
+    }
+    assert_eq!(h.app.ui.view, ViewMode::Detail);
 }
 
 /// Select Several stands in for a held Command key, which a phone doesn't have.
@@ -392,4 +423,63 @@ fn a_folded_phones_top_bar_overlaps_nothing() {
             }
         }
     }
+}
+
+fn detail(size: [f32; 2]) -> Headless {
+    let mut h = phone(size);
+    h.app.ui.view = ViewMode::Detail;
+    h.app.ui.right = crate::state::RightPanel::Edit;
+    for _ in 0..8 {
+        h.step();
+    }
+    h
+}
+
+const SLIDER: &str = "slider:light.contrast";
+
+/// The Edit panel is sliders in a scrolling list, and egui's lists take every drag on a touch screen for themselves.
+#[test]
+fn a_finger_moving_sideways_on_a_slider_changes_its_value() {
+    let mut h = detail(UNFOLDED);
+    let contrast = |h: &Headless| h.app.session.active().and_then(|id| h.app.session.develop_of(id)).map(|d| d.light.contrast);
+    let (track, before) = (shows(&h, SLIDER), contrast(&h));
+    let from = track.center();
+    finger(&mut h, TouchPhase::Start, from);
+    for i in 1..=6 {
+        finger(&mut h, TouchPhase::Move, from + vec2(8.0, 0.3) * i as f32);
+    }
+    finger(&mut h, TouchPhase::End, from + vec2(48.0, 2.0));
+    for _ in 0..6 {
+        h.step();
+    }
+    assert!(contrast(&h) > before, "{:?} from {before:?}", contrast(&h));
+    assert_eq!(shows(&h, SLIDER), track, "the list stays");
+}
+
+/// egui forgets a frame's scrolling when the scroll ends in that frame.
+#[test]
+fn a_flick_between_two_frames_scrolls_the_edit_panel() {
+    let mut h = detail(UNFOLDED);
+    let from = shows(&h, SLIDER);
+    let to = from.center() - vec2(0.0, 90.0);
+    h.events.extend([touch(0, TouchPhase::Start, from.center()), touch(0, TouchPhase::Move, to), touch(0, TouchPhase::End, to)]);
+    for _ in 0..6 {
+        h.step();
+    }
+    let now = shows(&h, SLIDER);
+    assert!(now.top() < from.top() - 60.0, "{now:?} from {from:?}");
+}
+
+#[test]
+fn two_fingers_zoom_the_photo() {
+    let mut h = detail(UNFOLDED);
+    let at = h.app.canvas_rect.expect("the photo").center();
+    assert_eq!(h.app.ui.zoom, crate::state::Zoom::Fit);
+    h.events.extend([touch(0, TouchPhase::Start, at), touch(1, TouchPhase::Start, at + vec2(60.0, 0.0))]);
+    h.step();
+    for i in 1..=6 {
+        h.events.push(touch(1, TouchPhase::Move, at + vec2(60.0 + i as f32 * 20.0, 0.0)));
+        h.step();
+    }
+    assert!(matches!(h.app.ui.zoom, crate::state::Zoom::Percent(_)), "{:?}", h.app.ui.zoom);
 }

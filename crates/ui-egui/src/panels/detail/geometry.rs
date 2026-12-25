@@ -201,8 +201,10 @@ pub(crate) fn navigate_gesture(app: &mut LightcraftApp, ui: &mut egui::Ui, resp:
     if !crate::panels::wheel_hovered(ui.ctx(), resp) {
         return false;
     }
-    let (mut factor, mut delta, anchor) =
-        ui.input(|i| (i.zoom_delta(), i.translation_delta(), i.multi_touch().map(|t| t.center_pos).or(i.pointer.hover_pos())));
+    let (mut factor, mut delta, anchor) = match crate::touch::pinch(ui.ctx()) {
+        Some(pinch) => (pinch.zoom, pinch.pan, Some(pinch.center)),
+        None => ui.input(|i| (i.zoom_delta(), i.translation_delta(), i.multi_touch().map(|t| t.center_pos).or(i.pointer.hover_pos()))),
+    };
     // A notched mouse wheel (line/page units, no modifier) zooms around the pointer, through egui's smoothed wheel
     // delta like Ctrl+wheel (so it glides instead of jumping); trackpads report points and still pan.
     let wheel_id = egui::Id::unique("loupe-wheel-zoom");
@@ -241,6 +243,7 @@ pub(crate) fn navigate_gesture(app: &mut LightcraftApp, ui: &mut egui::Ui, resp:
     let offset = area.center() - anchor - delta;
     let pan = bounded_pan(area, size, (point.x + offset.x / size.x.max(1.0), point.y + offset.y / size.y.max(1.0)));
     let _ = app.run("view.navigate", json!({"zoom": zoom, "pan": pan}));
+    crate::touch::take_pinch(ui.ctx());
     ui.input_mut(|i| i.smooth_scroll_delta = egui::Vec2::ZERO);
     ui.ctx().request_repaint();
     true

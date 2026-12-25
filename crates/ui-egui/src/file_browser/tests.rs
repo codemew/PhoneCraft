@@ -56,23 +56,32 @@ fn app(dir: &Dir) -> Headless {
 /// Asks for `request` as a command would, and waits until the folder is on screen.
 fn ask(h: &mut Headless, request: PickRequest) -> Receiver<Vec<String>> {
     let answer = h.app.services.picker.as_mut().unwrap()(request).unwrap();
+    // (the first frames may draw nothing yet)
+    step_until(h, "the window never opened", is_open);
     wait(h);
     answer
 }
 
+/// Waits until the folder on screen, if the window is still there, is read.
 fn wait(h: &mut Headless) {
+    step_until(h, "the folder was never read", |app| {
+        let browser = app.file_browser.as_ref().unwrap();
+        !browser.open.as_ref().is_some_and(|w| matches!(w.listing, Listing::Reading(_)))
+    });
+    for _ in 0..4 {
+        h.step();
+    }
+}
+
+fn step_until(h: &mut Headless, or: &str, done: impl Fn(&LightcraftApp) -> bool) {
     let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
     loop {
         h.step();
-        let browser = h.app.file_browser.as_ref().unwrap();
-        if !browser.open.as_ref().is_some_and(|w| matches!(w.listing, Listing::Reading(_))) {
+        if done(&h.app) {
             break;
         }
-        assert!(std::time::Instant::now() < end, "the folder was never read");
+        assert!(std::time::Instant::now() < end, "{or}");
         std::thread::sleep(std::time::Duration::from_millis(2));
-    }
-    for _ in 0..4 {
-        h.step();
     }
 }
 

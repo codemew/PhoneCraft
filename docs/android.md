@@ -102,7 +102,7 @@ The library outlives the app: remove and reinstall LightCraft, allow the access 
 | Swipe up or down | Scrolls, wherever the finger lands; a slider under it doesn't move |
 | Move sideways | Drags what is under the finger: a slider, a panel's edge |
 | Swipe sideways on a whole photo | The next or previous photo |
-| Pinch | Zooms the photo, or the grid's thumbnails |
+| Pinch | Zooms the photo, the map, or the grid's thumbnails |
 | Drag on a zoomed photo, the map, a curve or a colour wheel | Moves it, in every direction |
 | Drag with the brush, a mask or the crop tool | Works on the photo; two fingers still zoom it |
 | Touch and hold, then move | Carries a photo, where the hold opens no menu |

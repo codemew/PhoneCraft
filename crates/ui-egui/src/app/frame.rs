@@ -830,8 +830,10 @@ impl LightcraftApp {
     /// Whether this frame carries pointer button, scroll/wheel, pinch, or touch activity.
     /// Read before panels run so image-view gestures that zero `smooth_scroll_delta` still count.
     fn fullscreen_pointer_active(ctx: &egui::Context) -> bool {
+        let pinching = crate::touch::pinch(ctx).is_some();
         ctx.input(|i| {
-            i.pointer.any_down()
+            pinching
+                || i.pointer.any_down()
                 || i.pointer.any_pressed()
                 || i.pointer.any_released()
                 || i.smooth_scroll_delta != egui::Vec2::ZERO
