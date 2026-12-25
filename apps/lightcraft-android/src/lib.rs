@@ -22,6 +22,8 @@ pub mod screen;
 #[cfg(target_os = "android")]
 mod app;
 #[cfg(target_os = "android")]
+mod early;
+#[cfg(target_os = "android")]
 mod java;
 #[cfg(target_os = "android")]
 mod logcat;

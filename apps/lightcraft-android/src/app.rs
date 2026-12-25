@@ -11,8 +11,12 @@ use lightcraft_engine::{Session, gpu};
 use lightcraft_ui_egui::panels::library_problem::{Launch, LibraryProblem, launch_plan, missing_library_reason, remember_default_library};
 use lightcraft_ui_egui::panels::notices::{self, Notice};
 use lightcraft_ui_egui::{LightcraftApp, Services, touch};
+use winit::error::EventLoopError;
+use winit::event_loop::EventLoop;
+use winit::platform::android::EventLoopBuilderExtAndroid as _;
 use winit::platform::android::activity::AndroidApp;
 
+use crate::early::NotBeforeTheWindow;
 use crate::prefs::{self, Writer};
 use crate::{java, screen};
 
@@ -33,19 +37,25 @@ pub fn run(android: AndroidApp) {
     java::init(&android);
     let folders = Folders::set_up(&android);
     let quitting = watch_for_the_end(android.clone());
-    let result = eframe::run_native("LightCraft", options(&android), {
-        let android = android.clone();
-        Box::new(move |cc| {
-            cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
-            Ok(Box::new(Host::new(cc, android, folders)?))
-        })
-    });
-    match result {
+    match open(android, folders) {
+        // (why it ended, if something failed, is in eframe's log line)
         Ok(()) => log::info!("the window is closed"),
         Err(e) => log::error!("the window couldn't be opened: {e}"),
     }
     // android-activity now finishes the activity; the process goes with it
     quitting.store(true, Ordering::Relaxed);
+}
+
+/// Open the window, and return once it is closed.
+fn open(android: AndroidApp, folders: Folders) -> Result<(), EventLoopError> {
+    let event_loop = EventLoop::<eframe::UserEvent>::with_user_event().with_android_app(android.clone()).build()?;
+    let host = Box::new(move |cc: &eframe::CreationContext<'_>| {
+        cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
+        Ok(Box::new(Host::new(cc, android, folders)?) as Box<dyn eframe::App>)
+    });
+    let options = eframe::NativeOptions { renderer: eframe::Renderer::Wgpu, wgpu_options: graphics(), ..Default::default() };
+    let mut app = NotBeforeTheWindow::new(eframe::create_native("LightCraft", options, host, &event_loop));
+    event_loop.run_app(&mut app)
 }
 
 /// End the process once Android has closed the activity. A second start in the same process would
@@ -120,10 +130,6 @@ fn places(android: &AndroidApp, storage: &Path) -> Vec<(String, String)> {
     // a card reader or a drive on the USB port
     places.extend(java::volumes(android).into_iter().filter(|v| !v.primary).map(|v| (v.name, v.path)));
     places
-}
-
-fn options(android: &AndroidApp) -> eframe::NativeOptions {
-    eframe::NativeOptions { android_app: Some(android.clone()), renderer: eframe::Renderer::Wgpu, wgpu_options: graphics(), ..Default::default() }
 }
 
 /// The window's graphics, set up so that photos can be developed on the same device
