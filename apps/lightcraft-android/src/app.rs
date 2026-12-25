@@ -24,6 +24,8 @@ use crate::{java, screen};
 const LIBRARY: &str = "Pictures/LightCraft Library";
 /// How often a session waiting for the storage permission looks whether it came.
 const PERMISSION_CHECK: Duration = Duration::from_millis(500);
+/// How long after the permission the storage itself may still refuse the app.
+const STORAGE_WAIT: Duration = Duration::from_secs(10);
 /// How often the file browser, while it is open, looks for a card reader or drive that was plugged in.
 const PLACES_CHECK: Duration = Duration::from_secs(2);
 /// How long the work in progress may take to stop as the app ends.
@@ -115,6 +117,11 @@ impl Folders {
 
     fn library(&self) -> PathBuf {
         self.storage.join(LIBRARY)
+    }
+
+    /// Whether the storage lets the app work where the library goes.
+    fn let_us_in(&self) -> bool {
+        self.library().parent().is_some_and(|pictures| std::fs::create_dir_all(pictures).and_then(|()| std::fs::read_dir(pictures)).is_ok())
     }
 }
 
@@ -294,6 +301,8 @@ struct Host {
     first_library: Option<Launch>,
     /// When the places photos can be at were last listed.
     places: Option<Instant>,
+    /// When the storage permission was first seen given.
+    granted: Option<Instant>,
     /// The window, the part of it clear of the system's bars and the scale of the last frame, and when that changed.
     seen: ([i32; 2], [i32; 4], f32),
     changed: Instant,
@@ -336,6 +345,7 @@ impl Host {
             asked: None,
             first_library: None,
             places: None,
+            granted: None,
             seen: Default::default(),
             changed: Instant::now(),
         };
@@ -377,9 +387,13 @@ impl Host {
         if last.elapsed() >= PERMISSION_CHECK {
             self.asked = Some(Instant::now());
             if java::may_use_files() {
-                self.asked = None;
-                self.app.library_problem = None;
-                self.open_at_launch();
+                // (the storage may follow the permission a moment later)
+                let granted = *self.granted.get_or_insert_with(Instant::now);
+                if self.folders.let_us_in() || granted.elapsed() >= STORAGE_WAIT {
+                    self.asked = None;
+                    self.app.library_problem = None;
+                    self.open_at_launch();
+                }
             }
         }
         ctx.request_repaint_after(PERMISSION_CHECK);
