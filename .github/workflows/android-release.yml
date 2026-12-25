@@ -22,7 +22,9 @@ on:
         type: boolean
         default: false
 
-# Nothing by default; each job names what it needs. Only `release` writes.
+# Nothing by default; each job names what it needs. Only `release` writes, and only its signing step reads the key:
+# a repository secret, as the `release` environment is for the desktop signing keys and closed to app workflows
+# (packaging/nightly-release-tests.py).
 permissions: {}
 
 concurrency:
@@ -45,8 +47,6 @@ jobs:
   version:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    # The signing key lives in this environment (or in the repository's own secrets).
-    environment: ${{ github.event_name != 'pull_request' && !inputs.dry-run && 'release' || '' }}
     permissions:
       contents: read
     outputs:
@@ -192,7 +192,6 @@ jobs:
     if: needs.version.outputs.plan == 'release'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    environment: release
     permissions:
       contents: write
     env:

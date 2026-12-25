@@ -81,7 +81,8 @@ jobs:
       LINUX_SIGNING_KEY: ${{ secrets.LINUX_SIGNING_KEY }}
       ARTCRAFT_SERVICES_DISPATCH_TOKEN: ${{ secrets.ARTCRAFT_SERVICES_DISPATCH_TOKEN }}
   flatpak-oci:
-    if: github.event_name == 'release' || inputs.flatpak-oci-tag != ''
+    # (an Android release, android-release.yml, has no Flatpak)
+    if: github.event_name == 'release' && !startsWith(github.event.release.tag_name, 'android-v') || inputs.flatpak-oci-tag != ''
     permissions:
       contents: read
       packages: write

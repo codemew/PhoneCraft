@@ -55,10 +55,9 @@ keytool -genkeypair -keystore lightcraft-release.keystore -alias lightcraft -key
 base64 < lightcraft-release.keystore   # the value of ANDROID_KEYSTORE
 ```
 
-Then add two secrets on GitHub, to the `release` environment or to the repository (Settings ▸ Secrets and variables ▸
-Actions): `ANDROID_KEYSTORE`, the text the last command prints, and `ANDROID_KEYSTORE_PASSWORD`. To let releases update
-an app you installed with `cargo xtask android --install`, use that key instead: `~/.android/lightcraft-local.keystore`
-(its password is `android`).
+Then add two repository secrets on GitHub (Settings ▸ Secrets and variables ▸ Actions): `ANDROID_KEYSTORE`, the text the
+last command prints, and `ANDROID_KEYSTORE_PASSWORD`. To let releases update an app you installed with `cargo xtask
+android --install`, use that key instead: `~/.android/lightcraft-local.keystore` (its password is `android`).
 
 To release:
 
