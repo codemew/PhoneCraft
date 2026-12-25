@@ -378,6 +378,113 @@ fn a_folded_phone_shows_the_photo_above_the_tools() {
     assert_eq!(h.app.ui.docking, saved, "folding changes nothing in the saved layout");
 }
 
+/// Screens in points, the long side first: phones up to 21:9, both screens of foldables, and tablets from 18:9 to 4:3.
+const SCREENS: [[f32; 2]; 14] = [
+    [780.0, 360.0],
+    [832.0, 384.0],
+    [891.0, 411.0],
+    [960.0, 411.0],
+    [657.0, 416.0],
+    [932.0, 704.0],
+    [834.0, 752.0],
+    [960.0, 540.0],
+    [1280.0, 720.0],
+    [1080.0, 540.0],
+    [1440.0, 720.0],
+    [1280.0, 800.0],
+    [1200.0, 800.0],
+    [1024.0, 768.0],
+];
+
+/// On a small phone held upright the photos used to vanish when no panel was open: the dock was given an empty group for
+/// the panels under the photo, and draws nothing for a layout that isn't valid.
+/// On every screen, either way up, the photos and the open panels are there, apart, and big enough to use.
+#[test]
+fn every_screen_shows_the_photo_and_the_open_panels() {
+    use crate::state::RightPanel;
+    let mut h = phone(SCREENS[0]);
+    for size in SCREENS.into_iter().flat_map(|[long, short]| [[long, short], [short, long]]) {
+        h.size = size.into();
+        let window = Rect::from_min_size(Pos2::ZERO, h.size);
+        for (view, library, right) in
+            [(ViewMode::PhotoGrid, false, RightPanel::None), (ViewMode::Detail, false, RightPanel::Edit), (ViewMode::Detail, true, RightPanel::Edit)]
+        {
+            (h.app.ui.view, h.app.ui.left_panel, h.app.ui.right) = (view, library, right);
+            h.app.canvas_rect = None;
+            for _ in 0..8 {
+                h.step();
+            }
+            let what = format!("{size:?}, library {library}, {right:?}");
+            let photo = h.app.canvas_rect.unwrap_or_else(|| panic!("{what}: no photos"));
+            assert!(window.contains_rect(photo), "{what}: photo {photo}");
+            // (a quarter of the width and of the height at the least)
+            assert!(photo.width() * 4.0 > size[0] && photo.height() * 4.0 > size[1], "{what}: photo {photo}");
+            if right == RightPanel::Edit {
+                let tools = shows(&h, "panel:right_panel");
+                assert!(window.contains_rect(tools) && !tools.shrink(1.0).intersects(photo), "{what}: photo {photo}, tools {tools}");
+                assert!(tools.width() >= crate::state::RIGHT_WIDTH.min && tools.height() > 200.0, "{what}: tools {tools}");
+            }
+        }
+    }
+}
+
+/// A tablet held upright has the tools under the photo. The on-screen keyboard makes what is left of the screen wider
+/// than high, which must not move them beside it while one types.
+#[test]
+fn the_keyboard_does_not_rearrange_the_panels() {
+    let size = [800.0, 1280.0];
+    let mut h = phone(size);
+    h.app.ui.view = ViewMode::Detail;
+    h.app.ui.right = crate::state::RightPanel::Edit;
+    let window = Rect::from_min_size(Pos2::ZERO, size.into());
+    for keyboard in [0.0, 560.0, 0.0] {
+        let bars = egui::epaint::MarginF32 { left: 0.0, right: 0.0, top: 40.0, bottom: keyboard };
+        let raw = RawInput { screen_rect: Some(window), safe_area_insets: Some(egui::SafeAreaInsets(bars)), ..Default::default() };
+        h.view.run(raw, |_| {});
+        for _ in 0..8 {
+            h.step();
+        }
+        let (photo, tools) = (h.app.canvas_rect.unwrap(), shows(&h, "panel:right_panel"));
+        assert!(photo.bottom() <= tools.top(), "keyboard {keyboard}: photo {photo}, tools {tools}");
+        assert!((window - bars).contains_rect(tools), "keyboard {keyboard}: tools {tools}");
+    }
+}
+
+/// On a phone held sideways the histogram leaves no room for a slider under it: a swipe takes it along.
+#[test]
+fn a_swipe_reaches_the_sliders_on_a_phone_held_sideways() {
+    let mut h = phone([780.0, 330.0]);
+    h.app.ui.view = ViewMode::Detail;
+    h.app.ui.right = crate::state::RightPanel::Edit;
+    for _ in 0..8 {
+        h.step();
+    }
+    let tools = shows(&h, "panel:right_panel");
+    let from = egui::pos2(tools.center().x, tools.bottom() - 30.0);
+    let whole = |h: &Headless, id: &str| widget(h, id).is_some_and(|rect| tools.contains_rect(rect));
+    for _ in 0..8 {
+        if whole(&h, "slider:light.exposure") {
+            break;
+        }
+        let to = from - vec2(0.0, 100.0);
+        h.events.push(touch(0, TouchPhase::Start, from));
+        h.step();
+        for i in 1..=8 {
+            h.events.push(touch(0, TouchPhase::Move, from.lerp(to, i as f32 / 8.0)));
+            h.step();
+        }
+        // (the finger rests before it lifts, so the panel does not run on)
+        for _ in 0..12 {
+            h.step();
+        }
+        h.events.push(touch(0, TouchPhase::End, to));
+        for _ in 0..4 {
+            h.step();
+        }
+    }
+    assert!(whole(&h, "slider:light.exposure"), "the first slider can be seen and moved");
+}
+
 /// A phone's window reaches under the clock, the navigation bar and the on-screen keyboard; nothing to tap may.
 #[test]
 fn the_interface_keeps_clear_of_the_systems_bars() {

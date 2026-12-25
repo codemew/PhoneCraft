@@ -120,10 +120,19 @@ A mouse, trackpad and keyboard connected to the phone work as on the desktop.
 
 ## Screens
 
+The layout follows the shape of the screen or window, not a list of devices:
+
 | Screen | Layout |
 |---|---|
-| Unfolded, or a tablet | The photo and the panels side by side, as in a small desktop window |
-| Folded, or any window too narrow for that | The photo above, the open panels as tabs below. The line between them can be dragged; closing the panel (its icon in the strip) gives the photo the whole height. The filmstrip is hidden while a panel is open |
+| Wide enough (an unfolded phone, a tablet held sideways, a 4:3 tablet) | The photo and the panels side by side, as in a small desktop window |
+| Small and wide (a phone held sideways) | The photo, and beside it the open panels as tabs of one column. The histogram scrolls with the sliders, which would have no room under it |
+| Upright (a phone or a folded one, a tablet from 3:2 to 18:9) | The photo above, the open panels as tabs below. The filmstrip is hidden where it would leave the photo little room |
+
+The line between the photo and the panels can be dragged. Closing the panel (its icon in the strip) gives the photo all
+the room. The on-screen keyboard doesn't change the arrangement.
+
+`every_screen_shows_the_photo_and_the_open_panels` in `crates/ui-egui/src/touch/tests.rs` checks 14 screens from 360
+points wide, 21:9 to nearly square, each both ways up. Add a new shape to its list.
 
 The interface keeps clear of the status bar, the navigation bar, the camera hole and the on-screen keyboard. The phone's
 own Settings ▸ Display ▸ Screen zoom scales it. To look at a screen without a phone, `lightcraft-cli snapshot --touch`
@@ -132,6 +141,7 @@ renders one:
 ```sh
 lightcraft-cli snapshot --demo --touch --size 932x704 --scale 2.625 -o unfolded.png
 lightcraft-cli snapshot --demo --touch --size 416x657 --scale 3 -o folded.png
+lightcraft-cli snapshot --demo --touch --size 800x1280 --scale 2 -o tablet.png
 ```
 
 ## What is different from the desktop

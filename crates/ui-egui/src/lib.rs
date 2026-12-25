@@ -222,8 +222,12 @@ pub struct LightcraftApp {
     dock_revealed: Option<docking::Panel>,
     /// The width the last dock pass drew in, `None` before one.
     dock_room: Option<f32>,
-    /// The photo's share of the height where a phone's upright screen stacks the panels under it.
+    /// The height the last dock pass had, the on-screen keyboard not counted.
+    dock_height: f32,
+    /// The photo's share of the height where a touch screen has the panels under it.
     dock_share: f32,
+    /// The panels' width where a touch screen has them in one column beside the photo.
+    dock_beside: f32,
     /// The tab to keep in front in a group of columns a narrow window merged: the one the user clicked, or one a
     /// command revealed.
     dock_front: Option<docking::Panel>,

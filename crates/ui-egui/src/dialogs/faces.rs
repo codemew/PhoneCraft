@@ -352,7 +352,7 @@ pub fn settings_tab(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens) {
         model_row(app, ui, t, m, downloads.iter().find(|d| d["id"] == m["id"]), runtime);
     }
     ui.add_space(gap.stack);
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         let can = app.services.pick_model_file.is_some();
         let r = face_button(ui, "faces:addModel", "Add a model file…", can);
         if r.clicked() {
@@ -389,9 +389,9 @@ fn model_row(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, m: &Value, 
     // a build that cannot run recognition models has no use for a download
     let host = if can_run { m["downloadHost"].as_str().unwrap_or("").to_string() } else { String::new() };
     egui::Frame::NONE.inner_margin(egui::Margin::symmetric(0, craft::ui::runtime::env::Env::of(ui).tokens.space.gap.tight as i8)).show(ui, |ui| {
-        ui.horizontal(|ui| {
+        crate::dialogs::row_with_buttons(ui, |ui| {
             ui.vertical(|ui| {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(m["name"].as_str().unwrap_or("")).color(t.text));
                     let size = mb(m["sizeBytes"].as_u64());
                     if !size.is_empty() {
@@ -452,7 +452,7 @@ fn model_row(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, m: &Value, 
                     _ => {}
                 }
             });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            crate::dialogs::row_buttons(ui, |ui| {
                 if installed {
                     let r = face_button(ui, &format!("faces:remove:{id}"), "Remove", true);
                     if r.clicked() {

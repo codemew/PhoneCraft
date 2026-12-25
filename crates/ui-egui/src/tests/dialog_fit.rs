@@ -293,12 +293,30 @@ fn cut_off(h: &Headless, within: egui::Rect) -> Vec<String> {
     out
 }
 
-// Scenario: on a folded phone every one of these dialogs is as wide as the screen has room for, and cuts no text off
+// Scenario: on a narrow phone every page of Settings stays inside the dialog and cuts no text off. One page's row that
+// is too wide widens the dialog for the pages opened after it
+#[test]
+fn every_settings_page_fits_a_narrow_phone() {
+    let mut h = demo([360.0, 700.0]);
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, h.size);
+    for (tab, _) in crate::panels::settings::TABS {
+        h.app.run("app.settings", json!({"tab": tab})).unwrap();
+        for _ in 0..12 {
+            h.step();
+        }
+        let (body, page) = (rect(&h, "dialog:body"), rect(&h, "settings:page"));
+        assert!(screen.contains_rect(body), "{tab}: {body} on {screen}");
+        assert!(page.width() <= body.width() + 0.5, "{tab}: page {page} in {body}");
+        assert_eq!(cut_off(&h, body), Vec::<String>::new(), "{tab}");
+    }
+}
+
+// Scenario: on a folded phone, and on a narrower one, every one of these dialogs is as wide as the screen has room for, and cuts no text off
 #[test]
 fn dialogs_with_a_width_of_their_own_fit_a_folded_phone() {
     use crate::state::Dialog;
     type Open = fn(&mut LightcraftApp);
-    let dialogs: [(&str, Open); 4] = [
+    let dialogs: [(&str, Open); 7] = [
         ("Shortcuts", |app| app.ui.dialog = Some(Dialog::Shortcuts)),
         ("Manage Effects", crate::panels::mask_effects::open_manage),
         ("Report a Bug", |app| drop(crate::bug_report::command(app, &json!({})).unwrap())),
@@ -306,13 +324,19 @@ fn dialogs_with_a_width_of_their_own_fit_a_folded_phone() {
             app.session.execute("library.selectAll", &json!({})).unwrap();
             drop(crate::dialogs::merge::open(app, "merge.hdr").unwrap());
         }),
+        ("Rename", |app| drop(app.run("dialog.rename", json!({})).unwrap())),
+        ("Print", |app| drop(app.run("dialog.print", json!({})).unwrap())),
+        ("Export", |app| drop(app.run("dialog.export", json!({})).unwrap())),
     ];
-    for (what, open) in dialogs {
-        let mut h = demo([416.0, 657.0]);
+    for ((what, open), size) in dialogs.into_iter().flat_map(|dialog| [[416.0, 657.0], [360.0, 700.0]].map(|size| (dialog, size))) {
+        let mut h = demo(size);
+        let photo = h.app.session.visible_cloned()[0];
+        h.app.session.execute("library.select", &json!({"ids": [photo.0]})).unwrap();
         open(&mut h.app);
         for _ in 0..12 {
             h.step();
         }
+        let what = format!("{what} at {size:?}");
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, h.size);
         let body = rect(&h, "dialog:body");
         assert!(screen.contains_rect(body), "{what}: {body} on {screen}");

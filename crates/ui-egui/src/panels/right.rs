@@ -84,23 +84,10 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
             }
             return;
         };
-        // the Edit panel's histogram stays above its sliders as they scroll (#2679)
-        let top = ui.cursor().top();
-        if app.ui.right == RightPanel::Edit && app.ui.histogram {
-            ui.spacing_mut().item_spacing.y = 0.0;
-            super::edit::histogram(app, ui, id);
-        }
-        // under it, also above the scrolling sliders: the values of the pixel under the pointer
-        // (Window ▸ Pixel Values) and the scope chosen in Window ▸ Vectorscope
-        if app.ui.right == RightPanel::Edit {
-            ui.spacing_mut().item_spacing.y = 0.0;
-            super::scopes::request_frame(app, ui, id);
-            if app.ui.pixel_values {
-                super::pixel_values::show(app, ui, id);
-            }
-            super::scopes::show(app, ui, id);
-            // a scope's dock panel dropped on the histogram or what is under it comes back
-            super::scopes::take_panels(app, ui, Rect::from_x_y_ranges(panel_rect.x_range(), top..=ui.cursor().top()));
+        // the Edit panel's histogram stays above its sliders as they scroll (#2679), unless that leaves no room for them
+        let pinned = app.touch.is_none() || panel_rect.height() >= PINNED_FROM;
+        if pinned {
+            overview(app, ui, id, panel_rect);
         }
         // each panel keeps its own scroll position: Edit is where it was after Masking or Crop
         let mut area = egui::ScrollArea::vertical().id_salt(scroll_salt(app.ui.right)).auto_shrink([false, false]);
@@ -125,7 +112,12 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
         let scrolled = area.show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             match app.ui.right {
-                RightPanel::Edit => super::edit::show(app, ui, id),
+                RightPanel::Edit => {
+                    if !pinned {
+                        overview(app, ui, id, panel_rect);
+                    }
+                    super::edit::show(app, ui, id);
+                }
                 RightPanel::Profiles => super::profiles::show(app, ui, id),
                 RightPanel::Crop => crop(app, ui, id),
                 RightPanel::Remove => remove(app, ui, id),
@@ -148,6 +140,30 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
             ui.data_mut(|d| d.insert_temp(egui::Id::unique(ENDED), scrolled.state.clamped_offset().y));
         }
     });
+}
+
+/// The height from which on a touch screen the Edit panel has room for its histogram and for some sliders under it. A
+/// phone held sideways, or a small one held upright, scrolls the histogram away with the rest.
+const PINNED_FROM: f32 = 420.0;
+
+/// What the Edit panel says of the photo above its sliders: the histogram, the values of the pixel under the pointer
+/// (Window ▸ Pixel Values) and the scope chosen in Window ▸ Vectorscope.
+fn overview(app: &mut LightcraftApp, ui: &mut egui::Ui, id: PhotoId, panel_rect: Rect) {
+    if app.ui.right != RightPanel::Edit {
+        return;
+    }
+    let top = ui.cursor().top();
+    ui.spacing_mut().item_spacing.y = 0.0;
+    if app.ui.histogram {
+        super::edit::histogram(app, ui, id);
+    }
+    super::scopes::request_frame(app, ui, id);
+    if app.ui.pixel_values {
+        super::pixel_values::show(app, ui, id);
+    }
+    super::scopes::show(app, ui, id);
+    // a scope's dock panel dropped on the histogram or what is under it comes back
+    super::scopes::take_panels(app, ui, Rect::from_x_y_ranges(panel_rect.x_range(), top..=ui.cursor().top()));
 }
 
 /// The panel's scroll area, its offset as the last pass started, and how far

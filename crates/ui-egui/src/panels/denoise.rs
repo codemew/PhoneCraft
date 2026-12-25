@@ -801,9 +801,9 @@ fn model_row(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, m: &Value, 
     let dl_state = if installed { None } else { dl.and_then(|d| d["state"].as_str()) };
     let host = if can_run { m["downloadHost"].as_str().unwrap_or("").to_string() } else { String::new() };
     egui::Frame::NONE.inner_margin(egui::Margin::symmetric(0, gap.tight as i8)).show(ui, |ui| {
-        ui.horizontal(|ui| {
+        crate::dialogs::row_with_buttons(ui, |ui| {
             ui.vertical(|ui| {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(m["name"].as_str().unwrap_or("")).color(t.text));
                     let size = mb(m["sizeBytes"].as_u64());
                     if !size.is_empty() {
@@ -858,7 +858,7 @@ fn model_row(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, m: &Value, 
                     _ => {}
                 }
             });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            crate::dialogs::row_buttons(ui, |ui| {
                 if installed {
                     let r = model_button(ui, &format!("denoise:remove:{id}"), "Remove");
                     if r.clicked() {

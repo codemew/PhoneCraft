@@ -322,6 +322,27 @@ pub(crate) fn room_across(ctx: &egui::Context) -> f32 {
     (ctx.content_rect().width() - 2.0 * DIALOG_SCREEN_MARGIN - DIALOG_PADDING).max(1.0)
 }
 
+/// Whether a dialog has too little room for things side by side, as on a phone held upright: they go under each other.
+pub(crate) fn narrow(ctx: &egui::Context) -> bool {
+    room_across(ctx) < 480.0
+}
+
+/// A row that has its buttons ([`row_buttons`]) at its end, or under it where the dialog is [`narrow`].
+pub(crate) fn row_with_buttons<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    if narrow(ui.ctx()) { ui.vertical(add).inner } else { ui.horizontal(add).inner }
+}
+
+/// The buttons of a [`row_with_buttons`], the last of them first.
+pub(crate) fn row_buttons<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let to_the_end = egui::Layout::right_to_left(egui::Align::Center);
+    if narrow(ui.ctx()) {
+        // (in a line of its own height: by itself it would take all the height there is)
+        ui.horizontal(|ui| ui.with_layout(to_the_end, add).inner).inner
+    } else {
+        ui.with_layout(to_the_end, add).inner
+    }
+}
+
 /// Make a dialog's body `width` wide, or as wide as this window has room for: on a folded phone that is less.
 pub(crate) fn at_least_wide(ui: &mut egui::Ui, width: f32) {
     ui.set_min_width(width.min(room_across(ui.ctx())));
@@ -2534,19 +2555,23 @@ pub(crate) fn show_root(app: &mut LightcraftApp, root: &mut egui::Ui, blocked: b
         Some(commit) => format!("{} · Nightly build {}", crate::channel::display_version(), &commit[..commit.len().min(12)]),
         None => crate::channel::display_version(),
     };
+    // (in plain words, as its brand licence allows a changed version to say it)
+    let mut built_with = crate::i18n::tr_format!("Based on {original} by the ArtCraft team.", original = crate::brand::ORIGINAL);
+    built_with.push('\n');
+    built_with.push_str(&crate::i18n::tr_format!(
+        "MIT OR Apache-2.0. Fonts: {} (OFL). Icons: original.",
+        crate::theme::font_credits(app.chinese_font.is_some())
+    ));
+    // The framework measures the dialog's height before a line wraps: on a phone's width its button would cover the last.
+    if narrow(root.ctx()) {
+        built_with = built_with.replace(". ", ".\n");
+    }
     let info = AboutInfo::new(crate::channel::name(), crate::i18n::tr("A clean-room, pure-Rust photo library and raw developer."), version)
         .links([
             AboutLink::new(crate::i18n::tr("Source code on GitHub"), crate::links::GITHUB),
-            // (in plain words, as its brand licence allows a changed version to say it)
-            AboutLink::new(
-                crate::i18n::tr_format!("Based on {original} by the ArtCraft team", original = crate::brand::ORIGINAL),
-                crate::links::ORIGINAL,
-            ),
+            AboutLink::new(crate::i18n::tr("Original app"), crate::links::ORIGINAL),
         ])
-        .built_with(crate::i18n::tr_format!(
-            "MIT OR Apache-2.0. Fonts: {} (OFL). Icons: original.",
-            crate::theme::font_credits(app.chinese_font.is_some())
-        ));
+        .built_with(built_with);
     // The app owns the open state. An unbound dialog remembers that OK closed it and opens only a backdrop next time.
     let dialog = AboutDialog::new(&info, credits::framework_credits()).opened(Bind::given(true));
     let (out, record) = craft::ui::runtime::inspect::record(root, egui::Id::unique("about-app-contract"), |ui| {

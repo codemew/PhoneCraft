@@ -1302,13 +1302,18 @@ fn command_impl(app: &mut crate::LightcraftApp, reset: bool, params: &Value, ren
 #[derive(Clone, Debug, PartialEq, PlainData)]
 struct Specs {
     language: String,
-    /// The panels are stacked under the photo ([`stacked`]): they can't be moved there.
-    stacked: bool,
+    /// The panels are gathered around the photo ([`gathered`]): they can't be moved there, and the photo takes less room.
+    gathered: bool,
 }
 
 impl PanelSpecs<Panel> for Specs {
     fn spec(&self, panel: &Panel) -> PanelSpec {
-        let spec = PanelSpec::new(crate::i18n::tr(panel.label()).to_string()).limits(panel_limits(*panel));
+        let limits = if self.gathered && *panel == Panel::Canvas {
+            SizeLimits::new(TOUCH_PHOTO, egui::Vec2::splat(SizeLimits::BOUND))
+        } else {
+            panel_limits(*panel)
+        };
+        let spec = PanelSpec::new(crate::i18n::tr(panel.label()).to_string()).limits(limits);
         // LightCraft's panels frame and pad their own content, as they did before the dock: the dock shows their
         // bodies edge to edge, without its panel padding (only a document's group does that; LightCraft has no OS
         // windows for the kind to change). A framework gap: no body-padding option of its own.
@@ -1322,7 +1327,7 @@ impl PanelSpecs<Panel> for Specs {
 
     fn permissions(&self, panel: &Panel) -> Permissions {
         let permissions = permissions(panel);
-        if self.stacked { permissions.movable(false).floatable(false) } else { permissions }
+        if self.gathered { permissions.movable(false).floatable(false) } else { permissions }
     }
 }
 
@@ -1449,36 +1454,77 @@ fn fitted(workspace: &Workspace, room: f32, front: Option<Panel>) -> Workspace {
     }
 }
 
-/// The photo's share of the height where the panels are stacked under it, until the person drags the line between.
+/// The photo's share of the height where the panels are under it, until the person drags the line between.
 pub(crate) const STACK_SHARE: f32 = 0.45;
+/// The least width the photo keeps beside panels on a touch screen. A desktop window's minimum
+/// ([`crate::state::MIN_PHOTO_WIDTH`]) is more than a small phone's whole screen.
+const TOUCH_PHOTO: egui::Vec2 = egui::vec2(240.0, 120.0);
+/// A screen this many times as high as it is wide is held upright: beside a panel the photo would be a small strip in a
+/// high column. Tablets from 3:2 to 18:9 are; 4:3 ones and unfolded phones, nearly square, are not.
+const UPRIGHT: f32 = 1.45;
+/// On a screen from this width on, the photo beside a panel is wide enough however high the screen is.
+const WIDE: f32 = 1000.0;
 
-/// `workspace` on a phone's upright screen, too narrow for the photo beside any panel: the photo above, and under it
-/// every open panel as tabs of one group, `front` (or else Tools) showing. `None` where they fit side by side, and
-/// when no panel is open.
-fn stacked(workspace: &Workspace, room: f32, share: f32, front: Option<Panel>) -> Option<Workspace> {
+/// Where a touch screen has the open panels, gathered as the tabs of one group.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Gathered {
+    /// Under the photo, which has this share of the height.
+    Below(f32),
+    /// Beside the photo, this wide.
+    Beside(f32),
+}
+
+/// Where the open panels go in `room` on a touch screen, or `None` to leave them where the layout has them: when they
+/// fit there, and when none is open.
+fn gathering(workspace: &Workspace, room: egui::Vec2, below: f32, beside: f32) -> Option<Gathered> {
+    let open = open_panels(workspace);
+    if open.is_empty() || !room.is_finite() {
+        return None;
+    }
+    // (the Library alone goes well with the grid beside it, which any shape suits)
+    let upright = room.y >= UPRIGHT * room.x && room.x < WIDE && open.iter().any(|panel| *panel != Panel::Library);
     let mut merged = workspace.clone();
     while let Some(next) = merged_innermost(&merged, None) {
         merged = next;
     }
-    if fits_at_minimum(&merged, room) {
+    if !upright && fits_at_minimum(&merged, room.x) {
         return None;
     }
-    let open: Vec<Panel> = [Panel::Library, Panel::Tools, Panel::Presets, Panel::Vectorscope, Panel::Waveform]
-        .into_iter()
-        .filter(|panel| workspace.layout().contains(panel))
-        .collect();
-    let at = |wanted: Panel| open.iter().position(|panel| *panel == wanted);
-    let active = front.and_then(at).or_else(|| at(Panel::Tools)).unwrap_or(0);
-    let panels = Node::tabs(open, active);
-    Some(Workspace::new(Layout::new(Some(split(Axis::Y, SplitSize::Ratio(share), tabs(Panel::Canvas), panels)), Vec::new())))
+    let least = open.iter().map(|panel| panel_limits(*panel).min.x).fold(0.0, f32::max);
+    let most = room.x - TOUCH_PHOTO.x - COLUMN_CHROME - DOCK_GAP;
+    if upright || room.y >= room.x || most < least {
+        return Some(Gathered::Below(below));
+    }
+    Some(Gathered::Beside(beside.clamp(least, most)))
 }
 
-/// The panels stacked under the photo, when that is how the window draws them: on a touch screen only, as a desktop
-/// window is never that narrow.
-fn stacked_now(app: &crate::LightcraftApp, workspace: &Workspace, room: f32, revealed: Option<Panel>) -> Option<Workspace> {
+/// The panels open in `workspace`, in the order their tabs have on a touch screen.
+fn open_panels(workspace: &Workspace) -> Vec<Panel> {
+    [Panel::Library, Panel::Tools, Panel::Presets, Panel::Vectorscope, Panel::Waveform]
+        .into_iter()
+        .filter(|panel| workspace.layout().contains(panel))
+        .collect()
+}
+
+/// `workspace` with its open panels gathered `at` one place around the photo, `front` (or else Tools) showing.
+fn gathered(workspace: &Workspace, at: Gathered, front: Option<Panel>) -> Workspace {
+    let open = open_panels(workspace);
+    let place = |wanted: Panel| open.iter().position(|panel| *panel == wanted);
+    let active = front.and_then(place).or_else(|| place(Panel::Tools)).unwrap_or(0);
+    let (axis, size) = match at {
+        Gathered::Below(share) => (Axis::Y, SplitSize::Ratio(share)),
+        Gathered::Beside(width) => (Axis::X, SplitSize::FixedSecond(width)),
+    };
+    Workspace::new(Layout::new(Some(split(axis, size, tabs(Panel::Canvas), Node::tabs(open, active))), Vec::new()))
+}
+
+/// The layout with the panels gathered around the photo, when that is how the window draws them: on a touch screen only,
+/// as a desktop window is never that small.
+fn gathered_now(app: &crate::LightcraftApp, workspace: &Workspace, room: egui::Vec2, revealed: Option<Panel>) -> Option<Workspace> {
     app.touch.as_ref()?;
+    let at = gathering(workspace, room, app.dock_share, app.dock_beside)?;
     let revealed = revealed.filter(|panel| workspace.layout().contains(panel));
-    stacked(workspace, room, app.dock_share, revealed.or(app.dock_front))
+    Some(gathered(workspace, at, revealed.or(app.dock_front)))
 }
 
 /// `workspace` as the dock draws it in `room` ([`fitted`]), and the tab to keep in front from now on when a panel a
@@ -1493,13 +1539,13 @@ fn laid_out(workspace: &Workspace, room: f32, front: Option<Panel>, revealed: Op
     }
 }
 
-/// The layout this pass draws in `room`, the tab to keep in front ([`laid_out`]), and whether the panels are stacked
-/// under the photo.
-fn layout_now(app: &crate::LightcraftApp, workspace: &Workspace, room: f32, revealed: Option<Panel>) -> (Workspace, Option<Panel>, bool) {
-    match stacked_now(app, workspace, room, revealed) {
-        Some(stack) => (stack, revealed, true),
+/// The layout this pass draws in `room`, the tab to keep in front ([`laid_out`]), and whether the panels are gathered
+/// around the photo ([`gathered`]).
+fn layout_now(app: &crate::LightcraftApp, workspace: &Workspace, room: egui::Vec2, revealed: Option<Panel>) -> (Workspace, Option<Panel>, bool) {
+    match gathered_now(app, workspace, room, revealed) {
+        Some(gathered) => (gathered, revealed, true),
         None => {
-            let (fit, kept) = laid_out(workspace, room, app.dock_front, revealed);
+            let (fit, kept) = laid_out(workspace, room.x, app.dock_front, revealed);
             (fit, kept, false)
         }
     }
@@ -1516,8 +1562,8 @@ pub(crate) fn drawn_exposed(app: &crate::LightcraftApp, panel: Panel) -> bool {
 /// last pass's width ([`laid_out`]). `None` before there is a workspace.
 pub(crate) fn drawn_workspace(app: &crate::LightcraftApp) -> Option<std::borrow::Cow<'_, Workspace>> {
     let workspace = app.ui.docking.as_ref()?;
-    if let Some(stacked) = app.dock_room.and_then(|room| stacked_now(app, workspace, room, app.dock_revealed)) {
-        return Some(std::borrow::Cow::Owned(stacked));
+    if let Some(gathered) = app.dock_room.and_then(|room| gathered_now(app, workspace, egui::vec2(room, app.dock_height), app.dock_revealed)) {
+        return Some(std::borrow::Cow::Owned(gathered));
     }
     Some(match app.dock_room {
         Some(room) if !fits_at_minimum(workspace, room) => std::borrow::Cow::Owned(laid_out(workspace, room, app.dock_front, app.dock_revealed).0),
@@ -1541,14 +1587,14 @@ fn shown_workspace(workspace: &DockModel) -> Arc<DockModel> {
 }
 
 /// The spec model in the current interface language, the same one while the language and the arrangement stay.
-fn specs(stacked: bool) -> Arc<Tracked<Specs>> {
+fn specs(gathered: bool) -> Arc<Tracked<Specs>> {
     let language = crate::i18n::language().code();
     SPECS.with(|specs| {
         let mut specs = specs.borrow_mut();
-        match specs.as_ref().filter(|kept| kept.language == language && kept.stacked == stacked) {
+        match specs.as_ref().filter(|kept| kept.language == language && kept.gathered == gathered) {
             Some(kept) => Arc::clone(kept),
             None => {
-                let made = Arc::new(Tracked::new(Specs { language: language.to_owned(), stacked }));
+                let made = Arc::new(Tracked::new(Specs { language: language.to_owned(), gathered }));
                 *specs = Some(Arc::clone(&made));
                 made
             }
@@ -1693,20 +1739,23 @@ pub fn show(app: &mut crate::LightcraftApp, ui: &mut egui::Ui) {
     // A window too narrow for the docks' widths and the photo's minimum shows the docks narrower, each giving way in
     // proportion to what it has above its minimum, as the side panels did; the saved widths stay.
     let room = ui.available_width();
+    // (with what the system's bars and the on-screen keyboard take: the panels stay where they are while one types)
+    let height = ui.available_height() + ui.ctx().viewport_rect().height() - ui.ctx().content_rect().height();
     // a panel a command revealed comes to the front of the group this pass merged it into (a screenshot's own draw
     // leaves it for the window's)
     let revealed = if app.drawing_offscreen { app.dock_revealed } else { app.dock_revealed.take() };
-    let (fit, kept, is_stacked) = layout_now(app, &workspace, room, revealed);
+    let (fit, kept, is_gathered) = layout_now(app, &workspace, egui::vec2(room, height), revealed);
     // what [`drawn_exposed`] reads; the logic before this pass measured with the last pass's, so it runs again when
     // they change
     let before = (app.dock_room.map(f32::to_bits), app.dock_front);
     app.dock_room = Some(room);
+    app.dock_height = height;
     app.dock_front = kept.or(app.dock_front);
     if !app.drawing_offscreen && before != (Some(room.to_bits()), app.dock_front) {
         ui.ctx().request_repaint();
     }
     let shown = shown_workspace(&fit);
-    let specs = specs(is_stacked);
+    let specs = specs(is_gathered);
     // the Info panel's map is this frame's only (`map.state` reports none once it is gone)
     app.mini_map = None;
     // the strip under the histogram says where it is as it draws (a screenshot's own draw leaves the window's)
@@ -1811,11 +1860,16 @@ pub fn show(app: &mut crate::LightcraftApp, ui: &mut egui::Ui) {
     // The area writes nothing itself: the user's changes come back as actions, applied through
     // `ui.dock` as a command's are, then the panel bodies' requests.
     let mut actions = if stale_press { Vec::new() } else { output.actions };
-    if is_stacked {
+    if is_gathered {
         // the saved layout has no such split, and none of its panels are moved here
         actions.retain(|action| match action {
             Action::ResizeSplit { size: SplitSize::Ratio(share), .. } => {
                 app.dock_share = if share.is_finite() { share.clamp(0.2, 0.8) } else { STACK_SHARE };
+                ui.ctx().request_repaint();
+                false
+            }
+            Action::ResizeSplit { size: SplitSize::FixedSecond(width), .. } => {
+                app.dock_beside = crate::state::RIGHT_WIDTH.clamp(*width);
                 ui.ctx().request_repaint();
                 false
             }

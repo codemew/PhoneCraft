@@ -224,12 +224,24 @@ pub(super) fn rename_body(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens
     crate::import::unknown_tags_warning(ui, template);
     field(ui, crate::i18n::tr_ctx(crate::i18n::RENAME_DIALOG_CONTEXT, "Presets"), |ui| {
         ui.spacing_mut().item_spacing.x = gap.inline;
-        for (i, (label, tpl)) in
-            [("Name", "{name}"), ("Date–Name", "{date}_{name}"), ("Title–Seq", "{title}-{seq:3}"), ("Custom–Seq", "Photo-{seq:3}")].iter().enumerate()
-        {
-            if button(ui, &format!("renamePreset-{i}"), label, template == tpl) {
-                *template = tpl.to_string();
+        let mut presets = |ui: &mut egui::Ui| {
+            for (i, (label, tpl)) in
+                [("Name", "{name}"), ("Date–Name", "{date}_{name}"), ("Title–Seq", "{title}-{seq:3}"), ("Custom–Seq", "Photo-{seq:3}")]
+                    .iter()
+                    .enumerate()
+            {
+                if button(ui, &format!("renamePreset-{i}"), label, template == tpl) {
+                    *template = tpl.to_string();
+                }
             }
+        };
+        if super::narrow(ui.ctx()) {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.y = gap.inline;
+                presets(ui);
+            });
+        } else {
+            presets(ui);
         }
     });
     field(ui, "Start at", |ui| start_field(ui, start));

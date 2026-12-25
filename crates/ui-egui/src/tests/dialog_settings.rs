@@ -125,8 +125,14 @@ fn every_tab_keeps_its_controls_inside_the_window() {
 
 #[test]
 fn a_row_of_many_choices_wraps_under_itself() {
-    // Given an app window too narrow for the cache sizes in one line
-    let mut h = demo([420.0, 560.0]);
+    // Given an app window too narrow for the cache sizes in one line: beside their label, or under it on a phone
+    for size in [[530.0, 560.0], [360.0, 700.0]] {
+        choices_wrap_under_the_first(size);
+    }
+}
+
+fn choices_wrap_under_the_first(size: [f32; 2]) {
+    let mut h = demo(size);
     show(&mut h, "performance");
     let limits: Vec<egui::Rect> = (0..5).map(|i| rect(&h, &format!("button:settingsMemory-{i}"))).collect();
     // Then they take more than one line

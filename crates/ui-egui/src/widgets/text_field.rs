@@ -326,6 +326,12 @@ impl<'a> TextField<'a> {
         self
     }
 
+    /// The width given ([`Self::width`]), or `room` where that is less.
+    pub fn at_most(mut self, room: f32) -> Self {
+        self.width = self.width.map(|width| if width.is_finite() { width.min(room.max(1.0)) } else { width });
+        self
+    }
+
     /// How many lines a multi-line field shows.
     pub fn rows(mut self, rows: usize) -> Self {
         self.rows = Some(rows);

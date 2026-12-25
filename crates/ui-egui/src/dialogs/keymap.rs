@@ -143,13 +143,45 @@ fn row(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, b: &Bindable, sc:
         "view.softProof" => format!("{} — {}", b.id, crate::i18n::tr("In Photo Grid and Square Grid: expand or collapse the stack")),
         _ => b.id.to_string(),
     };
-    ui.label(name).on_hover_text(hover);
+    name_cell(ui, name).on_hover_text(hover);
+    if super::narrow(ui.ctx()) {
+        // no room for a column each: the buttons go under the key, and the id is left out
+        ui.vertical(|ui| {
+            key_button(app, ui, b, sc, mac);
+            change_buttons(app, ui, b, sc, mac, changed);
+        });
+    } else {
+        key_button(app, ui, b, sc, mac);
+        change_buttons(app, ui, b, sc, mac, changed);
+        ui.label(RichText::new(b.id).font(Tokens::role(ui, TypeRole::Caption)).color(t.text_dim));
+    }
+    ui.end_row();
+}
+
+/// A row's name. Where the dialog is [`super::narrow`] it wraps, to leave the key its room.
+fn name_cell(ui: &mut egui::Ui, name: RichText) -> egui::Response {
+    if !super::narrow(ui.ctx()) {
+        return ui.label(name);
+    }
+    let width = (super::room_across(ui.ctx()) - KEY_WIDTH - 40.0).max(80.0);
+    ui.vertical(|ui| {
+        ui.set_max_width(width);
+        ui.add(egui::Label::new(name).wrap())
+    })
+    .inner
+}
+
+/// The width a key's button has at the least.
+const KEY_WIDTH: f32 = 110.0;
+
+/// The button that shows a command's key, and records a new one.
+fn key_button(app: &mut LightcraftApp, ui: &mut egui::Ui, b: &Bindable, sc: Option<&str>, mac: bool) {
     let recording = app.recording_shortcut.as_deref() == Some(b.id);
     let text = if recording { crate::i18n::tr("Press keys…").to_owned() } else { sc.map_or_else(|| "—".to_owned(), |sc| menu_text(sc, mac)) };
     // The SDK's stand-alone chord recorder is crate-private. A normal SDK Button
     // routes Tab, activation and Escape as intents instead of leaving raw chords
     // for capture(). Keep this one focus owner native until the recorder is public.
-    let response = ui.add(egui::Button::new(text).min_size(egui::vec2(110.0, 0.0)).selected(recording));
+    let response = ui.add(egui::Button::new(text).min_size(egui::vec2(KEY_WIDTH, 0.0)).selected(recording));
     register(ui, format!("button:shortcut-{}", b.id), &response);
     if !measuring(ui) && response.clicked() {
         app.recording_shortcut = if recording { None } else { Some(b.id.to_string()) };
@@ -157,6 +189,10 @@ fn row(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, b: &Bindable, sc:
             response.request_focus();
         }
     }
+}
+
+/// The buttons that remove a command's key and restore the one it came with.
+fn change_buttons(app: &mut LightcraftApp, ui: &mut egui::Ui, b: &Bindable, sc: Option<&str>, mac: bool, changed: bool) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = craft::ui::runtime::env::Env::of(ui).tokens.space.gap.tight;
         let shown =
@@ -185,8 +221,6 @@ fn row(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, b: &Bindable, sc:
             apply(app, ui.ctx(), serde_json::json!({"id": b.id, "reset": true}));
         }
     });
-    ui.label(RichText::new(b.id).font(Tokens::role(ui, TypeRole::Caption)).color(t.text_dim));
-    ui.end_row();
 }
 
 /// What an alias does, as the list names it: the color-label aliases (Shift+6–9) name their label.
@@ -258,7 +292,7 @@ fn fixed_keys(app: &LightcraftApp, ui: &mut egui::Ui, t: &Tokens, mac: bool, nee
     let taken: Vec<_> = shortcuts::saved_keys(&app.ui.settings.keymap).map(|(_, k)| k).collect();
     egui::Grid::new("shortcuts-fixed").striped(true).num_columns(2).spacing([12.0, 4.0]).show(ui, |ui| {
         for (sc, label) in fixed {
-            ui.label(RichText::new(crate::i18n::tr(label)).color(t.text_label));
+            name_cell(ui, RichText::new(crate::i18n::tr(label)).color(t.text_label));
             let mut text = RichText::new(menu_text(sc, mac)).color(t.text_dim);
             if shortcuts::parse(sc).is_some_and(|k| taken.contains(&k)) {
                 text = text.strikethrough();

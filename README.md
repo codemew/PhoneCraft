@@ -16,8 +16,8 @@ keywords, search and export. Nothing is uploaded, and your original files are ne
 
 - **Made for fingers.** Tap, swipe, pinch, and touch and hold for a photo's menu. Swiping over a slider scrolls; moving
   sideways on it changes it.
-- **Follows the fold.** Unfolded, the photo and the panels are side by side. Folded, the photo is above the tools. Fold
-  or unfold at any time: the photo and the edit stay.
+- **Follows the fold, and every screen.** Unfolded, the photo and the panels are side by side. Folded, the photo is above
+  the tools. Fold or unfold at any time: the photo and the edit stay. Other phones and tablets work too, either way up.
 - **Your files stay yours.** The library is a plain folder in the phone's storage and outlives the app.
 - **Pure Rust**, drawn with Vulkan.
 

@@ -28,6 +28,8 @@ use crate::widgets::{register, text_button};
 
 /// Width of the settings column.
 const SETTINGS_W: f32 = 290.0;
+/// The least width of the page preview beside it.
+const PREVIEW_W: f32 = 300.0;
 /// Handle for resizing the selected cell, screen points.
 const HANDLE: f32 = 12.0;
 /// Snap distance while dragging, screen points.
@@ -232,7 +234,7 @@ fn current_paper(paper: &str) -> &str {
     if paper.eq_ignore_ascii_case("custom") { "custom" } else { layout::paper_name(paper).unwrap_or(paper) }
 }
 
-/// The dialog's body: the settings column and the page preview side by side.
+/// The dialog's body: the settings column and the page preview side by side, or the page above on a narrow screen.
 pub fn body(app: &mut LightcraftApp, ui: &mut Ui, t: &Tokens) -> bool {
     let ctx = ui.ctx().clone();
     let screen = ctx.content_rect();
@@ -249,23 +251,40 @@ pub fn body(app: &mut LightcraftApp, ui: &mut Ui, t: &Tokens) -> bool {
     if pu.selected.is_some_and(|c| st.layout.cell(c).is_none_or(|c| c.page as usize != pu.page)) && pu.drag.is_none() {
         pu.selected = pu.selected.filter(|c| st.layout.cell(*c).is_some());
     }
-    ui.horizontal_top(|ui| {
-        ui.allocate_ui_with_layout(vec2(SETTINGS_W, height), egui::Layout::top_down(egui::Align::Min), |ui| {
-            ui.set_min_size(vec2(SETTINGS_W, height));
-            egui::ScrollArea::vertical().id_salt("print-settings").max_height(height).auto_shrink([false, false]).show(ui, |ui| {
-                ui.set_width(SETTINGS_W - 14.0);
-                close = settings(app, ui, t, &mut pu, &st, ids.len());
+    let mut settings_in = |ui: &mut Ui, app: &mut LightcraftApp, pu: &mut PrintUi, size: egui::Vec2| {
+        ui.allocate_ui_with_layout(size, egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.set_min_size(size);
+            egui::ScrollArea::vertical().id_salt("print-settings").max_height(size.y).auto_shrink([false, false]).show(ui, |ui| {
+                ui.set_width(size.x - 14.0);
+                close = settings(app, ui, t, pu, &st, ids.len());
             });
         });
-        // (a `separator` would take the dialog's whole free height)
-        let (line, _) = ui.allocate_exact_size(vec2(1.0, height), Sense::hover());
-        ui.painter().line_segment([line.center_top(), line.center_bottom()], Stroke::new(1.0, t.divider));
-        let w = (width - SETTINGS_W - 24.0).max(300.0);
-        ui.allocate_ui_with_layout(vec2(w, height), egui::Layout::top_down(egui::Align::Min), |ui| {
-            ui.set_min_size(vec2(w, height));
-            preview(app, ui, t, &mut pu, &st, &ids, pages);
+    };
+    let preview_in = |ui: &mut Ui, app: &mut LightcraftApp, pu: &mut PrintUi, size: egui::Vec2| {
+        ui.allocate_ui_with_layout(size, egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.set_min_size(size);
+            preview(app, ui, t, pu, &st, &ids, pages);
         });
-    });
+    };
+    let line = |ui: &mut Ui, size: egui::Vec2| {
+        // (a `separator` would take the dialog's whole free height)
+        let (line, _) = ui.allocate_exact_size(size, Sense::hover());
+        ui.painter().rect_filled(line, 0.0, t.divider);
+    };
+    let room = super::room_across(&ctx);
+    if room >= SETTINGS_W + 24.0 + PREVIEW_W {
+        ui.horizontal_top(|ui| {
+            settings_in(ui, app, &mut pu, vec2(SETTINGS_W, height));
+            line(ui, vec2(1.0, height));
+            preview_in(ui, app, &mut pu, vec2((width - SETTINGS_W - 24.0).max(PREVIEW_W), height));
+        });
+    } else {
+        // a phone held upright: the page above its settings
+        let page = (height * 0.45).round();
+        preview_in(ui, app, &mut pu, vec2(room, page));
+        line(ui, vec2(room, 1.0));
+        settings_in(ui, app, &mut pu, vec2(room, height - page));
+    }
     app.ui.print = pu;
     close
 }

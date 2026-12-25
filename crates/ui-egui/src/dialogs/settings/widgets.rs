@@ -53,7 +53,7 @@ pub(super) fn button_width(ui: &egui::Ui, text: &str) -> f32 {
 /// A text box of the Settings window, shown: Esc in it gives its text back and is used up by
 /// that, so Settings stays open (a second Esc, with nothing being edited, closes it).
 pub(super) fn field(ui: &mut egui::Ui, field: crate::text_field::TextField<'_>) -> crate::text_field::TextFieldResponse {
-    let shown = field.show(ui);
+    let shown = field.at_most(ui.max_rect().width()).show(ui);
     if shown.cancelled() {
         crate::widgets::take_escape(ui.ctx());
     }
@@ -79,6 +79,18 @@ pub(crate) fn heading(ui: &mut egui::Ui, t: &Tokens, text: &str) {
 }
 
 pub(crate) fn row<R>(ui: &mut egui::Ui, t: &Tokens, label: &str, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    if crate::dialogs::narrow(ui.ctx()) {
+        // a phone held upright: the label above its controls, which have the whole width to themselves
+        if !label.is_empty() {
+            ui.add(egui::Label::new(RichText::new(crate::i18n::tr(label)).color(t.text_label)).wrap());
+        }
+        return ui
+            .horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.y = craft::ui::runtime::env::Env::of(ui).tokens.space.gap.row;
+                add(ui)
+            })
+            .inner;
+    }
     ui.horizontal(|ui| {
         ui.allocate_ui_with_layout(egui::vec2(LABEL_W, 24.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.set_min_width(LABEL_W);

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Every screen shape: phones, foldables and tablets
+- On a phone held upright and less than about 405 points wide, the photo grid was blank, and so was the photo with the
+  panels closed. Many phones are, a Galaxy S Ultra too, depending on its display size setting. They show now.
+- A tablet held upright has the photo above the tools, across its whole width, instead of a small photo beside them.
+- A phone held sideways keeps the photo large, with the open panels as tabs beside it, and its histogram scrolls away
+  so that the sliders can be reached.
+- Print, Rename Photos and About fit a narrow phone.
+
 ### PhoneCraft: a name and an icon of its own
 - The app is now called PhoneCraft and has its own icon, the letters PCr on a tile that folds. It is still based on
   the original app by the ArtCraft team and takes its updates.
