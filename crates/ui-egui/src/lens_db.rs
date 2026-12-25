@@ -530,7 +530,7 @@ pub(crate) mod tests {
         }
         assert!(matches!(app.session.lensfun.state(), lightcraft_engine::lensfun_download::State::Failed(_)), "{:?}", app.session.lensfun.state());
         if lightcraft_engine::lens_profiles::database().is_none() {
-            assert_eq!(super::readout(&app, &p), "The lens database could not be downloaded. LightCraft tries again the next time it starts.");
+            assert_eq!(super::readout(&app, &p), "The lens database could not be downloaded. PhoneCraft tries again the next time it starts.");
         }
         let _ = std::fs::remove_dir_all(&root);
     }

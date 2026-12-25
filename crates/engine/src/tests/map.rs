@@ -21,7 +21,7 @@ fn tile_source_get_and_set() {
     assert_eq!(r["urlTemplate"], "https://tile.openstreetmap.org/{z}/{x}/{y}.png");
     assert_eq!(r["attribution"], "© OpenStreetMap contributors");
     assert_eq!(r["maxZoom"], 19);
-    assert!(r["userAgent"].as_str().unwrap().starts_with("LightCraft/"));
+    assert!(r["userAgent"].as_str().unwrap().starts_with("PhoneCraft/"));
     assert_eq!((r["offline"].as_bool(), r["esriKeySet"].as_bool()), (Some(false), Some(false)));
 
     let r = s.execute("map.tileSource", &json!({"offline": true})).unwrap();

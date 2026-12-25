@@ -42,6 +42,9 @@ Smaller steps are easier: once a week conflicts less than once a quarter.
 
 Anything else is a real conflict between two changes to the same code: read both.
 
+A new test of theirs may spell out a message with LightCraft in it as it is shown on the screen, and fail here. Write
+PhoneCraft in that test; the message itself stays as it is.
+
 ## Where the name is
 
 The code, its messages and their translations go on saying LightCraft, because renaming them would touch thousands of

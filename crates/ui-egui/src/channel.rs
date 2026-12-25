@@ -125,9 +125,9 @@ mod tests {
         assert_eq!(identity(), LaunchIdentity::Stable);
         assert!(!is_nightly());
         assert_eq!(name(), APP_NAME);
-        assert_eq!(window_title(None), "LightCraft");
-        assert_eq!(window_title(Some("")), "LightCraft");
-        assert_eq!(window_title(Some("Wedding")), "LightCraft \u{2014} Wedding");
+        assert_eq!(window_title(None), "PhoneCraft");
+        assert_eq!(window_title(Some("")), "PhoneCraft");
+        assert_eq!(window_title(Some("Wedding")), "PhoneCraft \u{2014} Wedding");
         assert_eq!(display_version(), env!("CARGO_PKG_VERSION"));
     }
 }
