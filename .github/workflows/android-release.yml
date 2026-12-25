@@ -1,0 +1,240 @@
+# The Android app: builds the APK, signs it and creates or updates the draft GitHub Release
+# "LightCraft for Android v<version>". See docs/android.md, "Releases".
+name: Android release
+
+on:
+  push:
+    tags: ["android-v*"]
+  # A build without a release when the packaging itself changes: the CI gate compiles for Linux only.
+  pull_request:
+    paths:
+      - .github/workflows/android-release.yml
+      - apps/lightcraft-android/**
+      - xtask/src/android.rs
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, e.g. 0.24.1 (empty: the one in Cargo.toml)"
+        type: string
+        default: ""
+      dry-run:
+        description: "Only build the app: nothing signed or released"
+        type: boolean
+        default: false
+
+# Nothing by default; each job names what it needs. Only `release` writes.
+permissions: {}
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# With pipefail, which the default shell lacks.
+defaults:
+  run:
+    shell: bash
+
+env:
+  ANDROID_BUILD_TOOLS: "36.0.0"
+  ANDROID_PLATFORM: android-36
+  # From NDK 28 on, libraries are linked for the 16 KB pages of newer phones; the runner's default is older.
+  ANDROID_NDK: "28.2.13676358"
+
+jobs:
+  # Settles the version, and stops here rather than after an hour's build when there can be no release.
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # The signing key lives in this environment (or in the repository's own secrets).
+    environment: ${{ github.event_name != 'pull_request' && !inputs.dry-run && 'release' || '' }}
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      # `release`, `dry-run` or `nothing`
+      plan: ${{ steps.plan.outputs.plan }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the version asked for
+        id: asked
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then VERSION="${GITHUB_REF_NAME#android-v}"; fi
+          if [[ "$VERSION" =~ [^0-9A-Za-z.-] ]]; then
+            echo "::error::'$VERSION' is not a version like 1.2.3 or 1.2.3-rc.1"
+            exit 1
+          fi
+          echo "version=$VERSION" >>"$GITHUB_OUTPUT"
+      # Intentionally tracked at @main (not SHA-pinned), as in this project's other workflows.
+      - id: version
+        uses: storytold/craft-common-actions/actions/resolve-version@main
+        with:
+          input-version: ${{ steps.asked.outputs.version }}
+          app-title: LightCraft for Android
+      - name: Decide what to do
+        id: plan
+        env:
+          DRY_RUN: ${{ github.event_name == 'pull_request' || inputs.dry-run }}
+          HAS_KEY: ${{ secrets.ANDROID_KEYSTORE != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          TAG: android-v${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          plan=release
+          if [ "$DRY_RUN" = true ]; then
+            plan=dry-run
+          elif [ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then
+            # Publishing a draft in the GitHub UI creates its tag, which starts this workflow again.
+            if [ "$GITHUB_EVENT_NAME" != push ]; then
+              echo "::error::$TAG is already published: choose a higher version"
+              exit 1
+            fi
+            echo "::notice::$TAG is already published: nothing to do"
+            plan=nothing
+          elif [ "$HAS_KEY" != true ]; then
+            echo "::error::Android installs only signed apps, and there is no key: set the secrets ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD (docs/android.md, Releases), or start a dry run"
+            exit 1
+          fi
+          echo "plan=$plan" >>"$GITHUB_OUTPUT"
+
+  # No secret reaches this job: it runs the build scripts of every dependency.
+  build:
+    name: build (arm64)
+    needs: version
+    if: needs.version.outputs.plan != 'nothing'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: "0"
+      CARGO_NET_RETRY: "10"
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Free disk space
+        run: |
+          nohup sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL </dev/null >/dev/null 2>&1 &
+      # Same craft-fonts commit as release.yml.
+      - uses: storytold/craft-common-actions/actions/checkout-craft-fonts@main
+        with:
+          ref: b076417b5880bd4154bd22f00695b1d28c6bea83
+      - uses: storytold/craft-common-actions/actions/checkout-craft-i18n@main
+      - id: rust
+        uses: storytold/craft-common-actions/actions/rust-channel@main
+        with:
+          targets: aarch64-linux-android
+      - uses: step-security/dtolnay-rust-toolchain@b359fd585504ce357228f3cd44e1f2b184083459 # v1.0.1
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+          targets: ${{ steps.rust.outputs.targets }}
+          components: ${{ steps.rust.outputs.components }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: android-release
+          # Only what main saves can be restored by tags and pull requests.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Install the Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;$ANDROID_PLATFORM" "build-tools;$ANDROID_BUILD_TOOLS" "ndk;$ANDROID_NDK" </dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ANDROID_NDK" >>"$GITHUB_ENV"
+      - name: Set the version
+        run: |
+          if [ "$(cargo xtask version)" != "$VERSION" ]; then cargo xtask version set "$VERSION"; fi
+      # HEIC photos as in the desktop packages (packaging/linux/package.sh).
+      - name: Build the app
+        env:
+          CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
+          CRAFT_FONTS_REQUIRED: "1"
+        run: cargo xtask android --unsigned --features heif
+      - name: Check the app
+        run: |
+          apk=target/android/lightcraft-unsigned.apk
+          tools="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS"
+          "$tools/aapt2" dump badging "$apk" >"$RUNNER_TEMP/badging.txt"
+          cat "$RUNNER_TEMP/badging.txt"
+          for want in "versionName='$VERSION'" "native-code: 'arm64-v8a'"; do
+            grep -qF "$want" "$RUNNER_TEMP/badging.txt" || { echo "::error::the app lacks $want"; exit 1; }
+          done
+          # stored on, and linked for, the 16 KB pages of newer phones
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          unzip -qp "$apk" lib/arm64-v8a/liblightcraft_android.so >"$RUNNER_TEMP/app.so"
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -lW "$RUNNER_TEMP/app.so" |
+            awk '$1 == "LOAD" { n++; if ($NF != "0x4000") bad = 1 } END { exit bad || !n }' ||
+            { echo "::error::the app's library is not linked for 16 KB pages"; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-unsigned
+          path: target/android/lightcraft-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  release:
+    name: Sign and draft the release
+    needs: [version, build]
+    if: needs.version.outputs.plan == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-unsigned
+      - name: Install apksigner
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;$ANDROID_BUILD_TOOLS" </dev/null'
+      - name: Sign the app
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          umask 077
+          keystore="$RUNNER_TEMP/android.keystore"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$KEYSTORE" | base64 --decode >"$keystore"
+          mkdir signed
+          apk="signed/lightcraft-$VERSION-android-arm64.apk"
+          tools="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS"
+          "$tools/apksigner" sign --ks "$keystore" --ks-pass env:KEYSTORE_PASSWORD --v4-signing-enabled false \
+            --out "$apk" lightcraft-unsigned.apk
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          # Android updates the app only while this certificate stays the same.
+          "$tools/apksigner" verify --print-certs "$apk" | grep 'certificate SHA-256' | tee -a "$GITHUB_STEP_SUMMARY"
+      # draft-release collects the artifacts named release-*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-android-arm64
+          path: signed/*.apk
+          if-no-files-found: error
+          compression-level: 0
+      - uses: storytold/craft-common-actions/actions/draft-release@main
+        with:
+          version: ${{ needs.version.outputs.version }}
+          app-title: LightCraft for Android
+          tag-prefix: android-v
+          prerelease: ${{ needs.version.outputs.prerelease }}
+          github-token: ${{ github.token }}

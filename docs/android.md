@@ -22,7 +22,7 @@ One-time setup, on any computer:
 cargo xtask android             # → <target>/android/lightcraft.apk
 cargo xtask android --install   # build, then install and start it on the phone connected over USB
 cargo xtask android --dev       # unoptimized (faster to compile, slow to run)
-cargo xtask android --dist      # slower to compile: thin LTO, as a release is built
+cargo xtask android --dist      # slower to compile, for a smaller and slightly faster app (thin LTO)
 cargo xtask android --emulator  # for an x86_64 emulator instead of a phone
 ```
 
@@ -36,9 +36,46 @@ for this computer, `~/.android/lightcraft-local.keystore`. To build on several c
 `LIGHTCRAFT_ANDROID_KEY_ALIAS`. With another key, remove the app first: the library stays (see below), the app's
 settings and downloaded models go. Never commit a key.
 
-HEIC photos, which Samsung's camera can save, need `--features heif`. It is off by default because HEVC is patented.
+HEIC photos, which Samsung's camera can save, need `--features heif`. It is off by default because HEVC is patented; a
+release has it, as the desktop packages do.
 Chinese and Japanese text needs the fonts of `storytold/craft-fonts` at build time (`CRAFT_FONTS_DIR`), as on the
 desktop.
+
+## Releases
+
+[`android-release.yml`](../.github/workflows/android-release.yml) builds the app on GitHub and drafts a GitHub Release
+**LightCraft for Android v&lt;version&gt;** with `lightcraft-<version>-android-arm64.apk` and its checksum.
+
+Once, give it a signing key. Every later release must be signed with the same one, so keep a copy of the file and its
+password somewhere safe:
+
+```sh
+keytool -genkeypair -keystore lightcraft-release.keystore -alias lightcraft -keyalg RSA -keysize 4096 \
+  -validity 10000 -dname "CN=LightCraft"
+base64 < lightcraft-release.keystore   # the value of ANDROID_KEYSTORE
+```
+
+Then add two secrets on GitHub, to the `release` environment or to the repository (Settings ▸ Secrets and variables ▸
+Actions): `ANDROID_KEYSTORE`, the text the last command prints, and `ANDROID_KEYSTORE_PASSWORD`. To let releases update
+an app you installed with `cargo xtask android --install`, use that key instead: `~/.android/lightcraft-local.keystore`
+(its password is `android`).
+
+To release:
+
+1. Raise the version (`cargo xtask version set 0.24.1`) and push it, or give the version when starting the workflow.
+2. Start **Android release** in the repository's Actions tab (this needs the workflow on the default branch), or push a
+   tag: `git tag android-v0.24.1 && git push origin android-v0.24.1`. A version with a hyphen (`0.25.0-rc.1`) is a
+   prerelease.
+3. Check the draft in Releases, then publish it. A draft is visible only to people who can write to the repository. In a
+   repository that also releases the desktop app, untick **Set as the latest release**: the AppImage updater follows
+   the latest one.
+
+A run replaces the draft of the same version, and refuses a version that is published. **dry-run** builds without a key
+and releases nothing; so does a pull request that changes the packaging. The unsigned app is then in the run's
+artifacts. The key is given only to the job that signs, not to the one that compiles the dependencies.
+
+A fork that publishes a changed version must follow
+[`docs/brand/LICENSE-brand.txt`](brand/LICENSE-brand.txt) (no ArtCraft name or marks).
 
 ## First start
 

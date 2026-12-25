@@ -37,11 +37,13 @@ struct Options {
     profile: String,
     features: Option<String>,
     install: bool,
+    /// Leave the signing to whoever has the key (`.github/workflows/android-release.yml`).
+    unsigned: bool,
 }
 
 impl Options {
     fn parse(args: &[&str]) -> Result<Options, String> {
-        let mut options = Options { abis: vec![PHONE], profile: "release".into(), features: None, install: false };
+        let mut options = Options { abis: vec![PHONE], profile: "release".into(), features: None, install: false, unsigned: false };
         let mut args = args.iter();
         while let Some(arg) = args.next() {
             match *arg {
@@ -49,9 +51,15 @@ impl Options {
                 "--dist" => options.profile = "dist".into(),
                 "--emulator" => options.abis = vec![EMULATOR],
                 "--install" => options.install = true,
+                "--unsigned" => options.unsigned = true,
                 "--features" => options.features = Some(args.next().ok_or("--features needs a list")?.to_string()),
-                other => return Err(format!("android: unknown option `{other}` (--dev, --dist, --emulator, --features LIST, --install)")),
+                other => {
+                    return Err(format!("android: unknown option `{other}` (--dev, --dist, --emulator, --features LIST, --unsigned, --install)"));
+                }
             }
+        }
+        if options.install && options.unsigned {
+            return Err("android: a phone installs only a signed app: --install and --unsigned don't go together".into());
         }
         Ok(options)
     }
@@ -62,10 +70,18 @@ fn version_key(name: &str) -> Vec<u32> {
     name.split(|c: char| !c.is_ascii_digit()).filter_map(|n| n.parse().ok()).collect()
 }
 
-/// The newest version folder in `dir`.
+/// Whether `name` is a released version ("36.0.0", "android-36.1"), not a preview ("android-37.2-beta3", "37.0.0-rc1") or
+/// an extension of one ("android-36-ext19").
+fn is_release(name: &str) -> bool {
+    let version = name.strip_prefix("android-").unwrap_or(name);
+    version.starts_with(|c: char| c.is_ascii_digit()) && version.chars().all(|c| c.is_ascii_digit() || c == '.')
+}
+
+/// The newest released version among `dir`'s folders.
 fn newest(dir: &Path) -> Option<PathBuf> {
-    let entries = std::fs::read_dir(dir).ok()?;
-    entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()).max_by_key(|p| p.file_name().map(|n| version_key(&n.to_string_lossy())))
+    let entries = std::fs::read_dir(dir).ok()?.flatten().filter(|e| e.path().is_dir());
+    let versions = entries.map(|e| (e.file_name().to_string_lossy().into_owned(), e.path())).filter(|(name, _)| is_release(name));
+    versions.max_by_key(|(name, _)| version_key(name)).map(|(_, path)| path)
 }
 
 /// The SDK's parts used here.
@@ -135,7 +151,7 @@ fn version_code(version: &str) -> u32 {
 
 fn build(sdk: &Sdk, abi: Abi, options: &Options) -> Result<(), String> {
     let mut c = cargo();
-    c.args(["build", "--lib", "-p", "lightcraft-android", "--target", abi.triple, "--profile", &options.profile]);
+    c.args(["build", "--locked", "--lib", "-p", "lightcraft-android", "--target", abi.triple, "--profile", &options.profile]);
     if let Some(features) = &options.features {
         c.args(["--features", features]);
     }
@@ -182,6 +198,25 @@ fn copy(from: &Path, to: &Path) -> Result<(), String> {
     std::fs::copy(from, to).map(drop).map_err(|e| format!("{} → {}: {e}", from.display(), to.display()))
 }
 
+/// The licence texts every LightCraft package carries (`copy_docs` in `packaging/env.sh`), into `to`.
+fn copy_licences(to: &Path) -> Result<(), String> {
+    for name in ["LICENSE-MIT", "LICENSE-APACHE", "NOTICE"] {
+        copy(&root().join(name), &to.join(name))?;
+    }
+    copy(&root().join("assets/fonts/OFL-Inter.txt"), &to.join("OFL-Inter.txt"))?;
+    // the fonts of storytold/craft-fonts, when the build embeds them (a relative path is from the workspace)
+    let Some(fonts) = std::env::var_os("CRAFT_FONTS_DIR").filter(|dir| !dir.is_empty()) else { return Ok(()) };
+    let fonts = root().join(fonts).join("fonts");
+    let families = std::fs::read_dir(&fonts).map_err(|e| format!("CRAFT_FONTS_DIR: {}: {e}", fonts.display()))?;
+    for family in families.flatten() {
+        let licence = family.path().join("OFL.txt");
+        if licence.is_file() {
+            copy(&licence, &to.join(format!("OFL-{}.txt", family.file_name().to_string_lossy())))?;
+        }
+    }
+    Ok(())
+}
+
 pub fn run(args: &[&str]) -> Result<(), String> {
     let options = Options::parse(args)?;
     let sdk = Sdk::find()?;
@@ -212,12 +247,16 @@ pub fn run(args: &[&str]) -> Result<(), String> {
         c.args(["compile", "--dir"]).arg(&dir).arg("-o").arg(compiled.join(name));
         step(c, &format!("aapt2 compile {}", dir.display()))?;
     }
+    let assets = work.join("assets");
+    copy_licences(&assets.join("licences"))?;
     let unsigned = work.join("unsigned.apk");
     let mut c = sdk.tool("aapt2");
     c.args(["link", "--min-sdk-version", &MIN_SDK.to_string(), "--target-sdk-version", &TARGET_SDK.to_string()])
         .args(["--version-code", &version_code(version).to_string(), "--version-name", version])
         .arg("-I")
         .arg(&sdk.platform_jar)
+        .arg("-A")
+        .arg(&assets)
         .arg("--manifest")
         .arg(app.join("AndroidManifest.xml"))
         .arg("-o")
@@ -244,6 +283,12 @@ pub fn run(args: &[&str]) -> Result<(), String> {
     let mut c = sdk.tool("zipalign");
     c.args(["-f", "-P", "16", "4"]).arg(&unsigned).arg(&aligned);
     step(c, "zipalign")?;
+    if options.unsigned {
+        let apk = out.join("lightcraft-unsigned.apk");
+        copy(&aligned, &apk)?;
+        println!("{} (version {version}): no phone installs it before `apksigner` signs it", apk.display());
+        return Ok(());
+    }
     let apk = out.join("lightcraft.apk");
     let key = signing_key()?;
     let mut c = sdk.tool("apksigner");
@@ -280,8 +325,16 @@ mod tests {
     }
 
     #[test]
-    fn the_newest_tools_are_compared_as_numbers() {
+    fn an_unsigned_app_is_not_sent_to_a_phone() {
+        assert!(Options::parse(&["--unsigned"]).is_ok_and(|o| o.unsigned));
+        assert!(Options::parse(&["--unsigned", "--install"]).is_err());
+    }
+
+    #[test]
+    fn the_newest_released_tools_are_used() {
         assert!(version_key("36.0.0") > version_key("9.0.0"));
         assert!(version_key("android-36") > version_key("android-9"));
+        assert!(["36.0.0", "android-36", "android-37.1"].iter().all(|name| is_release(name)));
+        assert!(!["37.0.0-rc1", "android-37.2-beta3", "android-36-ext19", "android-Baklava"].iter().any(|name| is_release(name)));
     }
 }

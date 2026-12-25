@@ -5,6 +5,9 @@ It runs on every push to the `release` branch. A maintainer can also dispatch it
 an optional version override such as `1.2.0-rc.1`; the release environment's branch restrictions
 still apply.
 
+The Android app has a workflow of its own, [`android-release.yml`](../.github/workflows/android-release.yml), with its
+own `android-v<version>` releases: see [Releases in the Android guide](android.md#releases).
+
 ## Prepare and start a release
 
 1. Merge the release-ready changes into `release`.

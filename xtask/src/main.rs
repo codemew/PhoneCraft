@@ -57,10 +57,11 @@ commands:
   web [--serve [port]] [--dev]
                   build the browser app (apps/lightcraft-web) into <target>/web-site/;
                   --serve serves it on http://127.0.0.1:<port> (default 8080)
-  android [--dev | --dist] [--emulator] [--features LIST] [--install]
+  android [--dev | --dist] [--emulator] [--features LIST] [--unsigned | --install]
                   build the Android app (apps/lightcraft-android) into <target>/android/lightcraft.apk, signed;
                   needs the Android SDK and NDK (docs/android.md). --emulator builds for an x86_64 emulator
-                  instead of a phone; --install puts it on the phone connected over USB and starts it
+                  instead of a phone; --install puts it on the phone connected over USB and starts it;
+                  --unsigned leaves the signing to others (lightcraft-unsigned.apk)
   ci [--hardware] [--summary-md] [--quick [--base REF]]
                   fmt --check, clippy -D warnings, heif, test, GPU probe, parity refs, layers, assets, roots, wasm
                   (stops at first failure). Tests run under cargo test (cargo nextest with
