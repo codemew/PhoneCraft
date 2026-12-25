@@ -406,6 +406,10 @@ impl eframe::App for Host {
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         self.app.drain_ui_completions(ctx);
+        // (nothing else on a phone sets egui's zoom)
+        if let (Some(now), Some(said)) = (java::density(&self.android), raw.viewport().native_pixels_per_point) {
+            ctx.set_zoom_factor(now / said);
+        }
         let scale = ctx.pixels_per_point();
         if let Some(window) = self.android.native_window() {
             let content = self.android.content_rect();

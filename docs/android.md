@@ -83,6 +83,9 @@ storage. Android allows that only with **All files access**: the first start sho
 button leads to that switch. Turn it on, come back, and the library opens. **Continue Without Saving** tries the app
 without it.
 
+Android then asks once whether LightCraft may use photos and videos. That is for the places they were taken at: without
+**Allow all**, Android hides the GPS position in every photo it hands over, and the copies in the library lack it.
+
 The library outlives the app: remove and reinstall LightCraft, allow the access again, and it is all there. A
 `.nomedia` file in it keeps its thumbnails out of the phone's Gallery.
 
@@ -117,8 +120,9 @@ A mouse, trackpad and keyboard connected to the phone work as on the desktop.
 | Unfolded, or a tablet | The photo and the panels side by side, as in a small desktop window |
 | Folded, or any window too narrow for that | The photo above, the open panels as tabs below. The line between them can be dragged; closing the panel (its icon in the strip) gives the photo the whole height. The filmstrip is hidden while a panel is open |
 
-The interface keeps clear of the status bar, the navigation bar, the camera hole and the on-screen keyboard. Settings ▸
-Interface scales it. To look at a screen without a phone, `lightcraft-cli snapshot --touch` renders one:
+The interface keeps clear of the status bar, the navigation bar, the camera hole and the on-screen keyboard. The phone's
+own Settings ▸ Display ▸ Screen zoom scales it. To look at a screen without a phone, `lightcraft-cli snapshot --touch`
+renders one:
 
 ```sh
 lightcraft-cli snapshot --demo --touch --size 932x704 --scale 2.625 -o unfolded.png

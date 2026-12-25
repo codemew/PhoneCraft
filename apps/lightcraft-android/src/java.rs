@@ -240,6 +240,19 @@ pub fn is_closed(android: &AndroidApp) -> bool {
         .unwrap_or(false)
 }
 
+/// Pixels per point of the screen the app is on now.
+///
+/// `AndroidApp::config` keeps saying what the screen was like when the app started: on a phone whose two screens
+/// differ, folding it would leave everything drawn at the wrong size.
+pub fn density(android: &AndroidApp) -> Option<f32> {
+    with_activity(android, "screen density", |env, activity| {
+        let resources = env.call_method(activity, jni_str!("getResources"), jni_sig!("()Landroid/content/res/Resources;"), &[])?.l()?;
+        let metrics = env.call_method(&resources, jni_str!("getDisplayMetrics"), jni_sig!("()Landroid/util/DisplayMetrics;"), &[])?.l()?;
+        env.get_field(&metrics, jni_str!("density"), jni_sig!("F"))?.f()
+    })
+    .filter(|density| density.is_finite() && *density > 0.0)
+}
+
 /// Keep the screen from going dark, or let it again.
 ///
 /// Not with `AndroidApp::set_window_flags`: that waits until android-activity is done with the current event, and
