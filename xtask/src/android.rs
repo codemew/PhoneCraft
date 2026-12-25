@@ -276,13 +276,18 @@ pub fn run(args: &[&str]) -> Result<(), String> {
         c.arg("--strip-unneeded").arg(&stripped);
         step(c, &format!("llvm-strip {library}"))?;
         let mut c = sdk.tool("aapt");
-        c.current_dir(&work).args(["add", "-0", "so"]).arg(&unsigned).arg(&library);
+        // (for `add`, an empty `-0` is what stores a file: an extension there is accepted and ignored)
+        c.current_dir(&work).args(["add", "-0", ""]).arg(&unsigned).arg(&library);
         step(c, &format!("aapt add {library}"))?;
     }
     let aligned = work.join("aligned.apk");
     let mut c = sdk.tool("zipalign");
     c.args(["-f", "-P", "16", "4"]).arg(&unsigned).arg(&aligned);
     step(c, "zipalign")?;
+    let mut c = sdk.tool("zipalign");
+    c.args(["-c", "-v", "-P", "16", "4"]).arg(&aligned);
+    let report = c.output().map_err(|e| format!("zipalign -c: {e}"))?;
+    libraries_stored(&String::from_utf8_lossy(&report.stdout))?;
     if options.unsigned {
         let apk = out.join("lightcraft-unsigned.apk");
         copy(&aligned, &apk)?;
@@ -314,6 +319,18 @@ pub fn run(args: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether Android can map the app's libraries from the APK, by `zipalign -c -v`'s report on it. That tool calls a
+/// compressed library fine, but a phone refuses to install an app whose manifest says `extractNativeLibs="false"` with
+/// one (`INSTALL_FAILED_INVALID_APK`).
+fn libraries_stored(report: &str) -> Result<(), String> {
+    let libraries: Vec<&str> = report.lines().map(str::trim).filter(|line| line.contains(".so (")).collect();
+    match libraries.iter().find(|line| !line.ends_with("(OK)")) {
+        Some(line) => Err(format!("no phone would install this app: its library is not stored on a page of its own: {line}")),
+        None if libraries.is_empty() => Err("the app has no library in it".to_string()),
+        None => Ok(()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -322,6 +339,14 @@ mod tests {
     fn a_later_version_updates_an_earlier_one() {
         let codes: Vec<u32> = ["0.9.12", "0.24.0", "0.24.1", "1.0.0-beta.1", "1.0.1"].iter().map(|v| version_code(v)).collect();
         assert!(codes.is_sorted_by(|a, b| a < b), "{codes:?}");
+    }
+
+    #[test]
+    fn an_app_no_phone_would_install_is_refused() {
+        let report = |library: &str| format!("Verifying alignment of a.apk (4)...\n   16384 {library}\nVerification successful\n");
+        assert!(libraries_stored(&report("lib/arm64-v8a/liblightcraft_android.so (OK)")).is_ok());
+        assert!(libraries_stored(&report("lib/arm64-v8a/liblightcraft_android.so (OK - compressed)")).is_err());
+        assert!(libraries_stored(&report("assets/licences/NOTICE (OK - compressed)")).is_err());
     }
 
     #[test]
