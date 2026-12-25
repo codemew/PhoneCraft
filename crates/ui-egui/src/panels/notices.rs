@@ -659,7 +659,7 @@ fn window(ctx: &egui::Context, id: &str, title: &str, text: &str, buttons: &[(&s
                     // a fixed width: a wrapped label in an auto-sized, centred window would move it every frame
                     ui.set_width(width);
                     ui.spacing_mut().item_spacing.y = craft::ui::runtime::env::Env::of(ui).tokens.space.gap.item;
-                    ui.add(egui::Label::new(RichText::new(text).color(t.text_label)).wrap());
+                    ui.add(egui::Label::new(RichText::new(crate::brand::renamed(text)).color(t.text_label)).wrap());
                 })
                 .output;
             if ui.is_sizing_pass() || craft::ui::runtime::measure::active(ctx) {

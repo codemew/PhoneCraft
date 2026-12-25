@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Derive the LightCraft Nightly icon set from the committed stable renders.
 
-The stable artwork is untouched: only the background contribution changes from LightCraft amber
-to the deeper Nightly amber. Every pixel is decomposed in the stable drawing's three-colour
-palette (ink, paper, background) and rebuilt with the Nightly background, so the foreground lines,
+The stable artwork is untouched: only the background contribution changes from PhoneCraft teal
+to the Nightly plum. Every pixel is decomposed in the stable drawing's three-colour
+palette (the fold as ink, the letters as paper, the field as background) and rebuilt with the Nightly background, so the foreground lines,
 the paper, the alpha and the macOS padding stay exactly as they were drawn. There is no letter,
 crescent or other badge; the app and the Launcher name the channel in text.
 
@@ -33,11 +33,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ICONS = ROOT / "assets" / "app-icon"
 
-# The stable drawing's three colours (assets/app-icon/README.md) and the Nightly background.
-INK = (0x0B, 0x0B, 0x0C)
-PAPER = (0xEF, 0xE9, 0xDC)
-BACKGROUND = (0xF2, 0xA5, 0x16)
-NIGHTLY_BACKGROUND = (0x9A, 0x66, 0x10)
+# The stable drawing's three colours (assets/app-icon/README.md: the fold, the letters and the field) and the
+# Nightly field.
+INK = (0x08, 0x2C, 0x30)
+PAPER = (0xFF, 0xC8, 0x57)
+BACKGROUND = (0x0C, 0x40, 0x44)
+NIGHTLY_BACKGROUND = (0x5A, 0x2A, 0x4A)
 
 ICO_FRAMES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
 # Padded macOS slots by pixel size: PNG slots the committed icns already holds, and the three
@@ -124,13 +125,13 @@ def write_png(width: int, height: int, pixels: bytearray) -> bytes:
 def _pairs():
     """The three two-colour mixtures the artwork can contain.
 
-    The stable drawing is a flat amber field, then paper shapes and ink lines drawn over it, so an
+    The stable drawing is a flat field, then the fold (ink) and the letters (paper) drawn over it, so an
     edge pixel is a blend of exactly two of the three colours (a triple junction of three opacity
     layers is not something the renderer produces). Solving all three weights at once is numerically
-    unstable here — ink and paper are nearly collinear with the neutral axis, and a half-unit of
-    rounding moves the ink/paper split by more than one — so each pixel is projected onto the nearest
-    two-colour segment instead. That is exact for a real blend, and a neutral pixel keeps its exact
-    ink/paper colour because the background's weight in that pair is zero.
+    unstable here — the fold and the field are close in colour, and a half-unit of
+    rounding moves the split by more than one — so each pixel is projected onto the nearest
+    two-colour segment instead. That is exact for a real blend, and a pixel of fold and letter keeps its exact
+    colour because the background's weight in that pair is zero.
     """
     return ((INK, PAPER), (INK, BACKGROUND), (PAPER, BACKGROUND))
 
@@ -146,7 +147,7 @@ def _project(colour, a, b):
 
 
 def background_weight(colour) -> float:
-    """How much of this stable pixel is the amber field, in [0, 1]."""
+    """How much of this stable pixel is the field, in [0, 1]."""
     if colour == BACKGROUND:
         return 1.0
     best = (0.0, None, 0.0)

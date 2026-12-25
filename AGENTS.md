@@ -63,7 +63,7 @@ The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119
 ## This repository
 <!-- craft-agents:end -->
 
-LightCraft is a clean-room, open-source, pure-Rust photo library and non-destructive raw developer, native on macOS, Windows and Linux, and on the web through WASM. Sibling projects: pdfcraft, photocraft, vectorcraft, filmcraft.
+PhoneCraft is a fork of LightCraft (storytold/lightcraft) for Android phones that fold, and keeps taking its updates (`docs/upstream.md`). LightCraft is a clean-room, open-source, pure-Rust photo library and non-destructive raw developer, native on macOS, Windows and Linux, and on the web through WASM. Sibling projects: pdfcraft, photocraft, vectorcraft, filmcraft.
 
 ### Layout
 L0 `geom`, `color`, `raster`, `fetch`, `sysmem`, `wincolor` -> L1 `raw`, `codecs`, `meta`, `develop`, `denoise-core`, `denoise`, `film`, `inpaint`, `faces`, `geocode`, `slideshow`, `scenes` (demo photos) -> L2 `pipeline`, `lensdb` -> L3 `catalog`, `gpu`, `preview`, `merge`, `segment` -> L4 `engine` -> L5 `ui-egui`, `mcp` -> apps `lightcraft` (desktop), `lightcraft-cli` (render, commands, MCP), `lightcraft-web` and `lightcraft-android` (`docs/android.md`; `cargo xtask android` builds the APK). `testkit` holds test helpers, `xtask` holds the tooling. Nothing below L5 depends on egui, eframe, winit or rfd. Commands live in `crates/engine`; UI-only commands in `crates/ui-egui/src/menus.rs`. Export goes through `lightcraft_engine::export`. Text boxes use `TextField` (`crates/ui-egui/src/widgets/text_field.rs`).
@@ -77,7 +77,9 @@ L0 `geom`, `color`, `raster`, `fetch`, `sysmem`, `wincolor` -> L1 `raw`, `codecs
 
 ### Paths and conventions
 - `unsafe` is allowed only in `crates/sysmem`, `crates/wincolor` and, in `apps/lightcraft-android`, `src/java.rs` (JNI) and the entry point in `src/lib.rs`.
-- Attribution file: `assets/ATTRIBUTION.md`; `cargo xtask assets` checks it. Brand files in `docs/brand/` are trademarks under `docs/brand/LICENSE-brand.txt`.
+- Attribution file: `assets/ATTRIBUTION.md`; `cargo xtask assets` checks it.
+- The app is called PhoneCraft on the screen only: write LightCraft in code and messages as the original does, and let `crates/ui-egui/src/brand.rs` rename it. Do not rename crates, files or messages, or updates stop merging. The ArtCraft name and logos must not come back into the app (`docs/upstream.md`).
+- Take LightCraft's updates with a merge, never a rebase of `main`.
 - Fonts come from storytold/craft-fonts through `CRAFT_FONTS_DIR`; Inter in `assets/fonts/` is the one font kept here. Releases set `CRAFT_FONTS_REQUIRED=1`.
 - Test corpora: `cargo xtask corpus --download` into the gitignored `corpus/`; shared PSDs are in storytold/photocraft-corpus.
 - Contributor credits: `docs/contributors.md`.

@@ -1,2 +1,4 @@
 # Generated knowledge graph (docs/knowledge-graph.md): keep it out of diffs and language statistics.
 /graphify-out/graph.json merge=graphify linguist-generated=true -diff
+# Release notes: an update from LightCraft and our own changes both add lines at the top. Keep them all.
+/docs/whats-new.md merge=union

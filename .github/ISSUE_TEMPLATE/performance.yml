@@ -5,12 +5,12 @@ body:
   - type: markdown
     attributes:
       value: |
-        Search [existing issues](https://github.com/storytold/lightcraft/issues?q=is%3Aissue) first; add measurements to an existing report when possible.
+        Search [existing issues](https://github.com/codemew/PhoneCraft/issues?q=is%3Aissue) first; add measurements to an existing report when possible.
         Issues are public. Redact secrets, personal paths, and private photo metadata before sharing evidence.
   - type: input
     id: version
     attributes:
-      label: LightCraft version
+      label: PhoneCraft version
       description: Copy the version from the About dialog, or give the commit hash for a source build.
     validations:
       required: true

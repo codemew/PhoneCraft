@@ -6,17 +6,22 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-/// LightCraft as craft-update knows it, with its 128 px icon and accent colour: the update
-/// prompt shows both, and an AppImage's menu entry gets the icon.
+/// PhoneCraft for craft-update, with its 128 px icon and accent colour: the update prompt shows both, and an
+/// AppImage's menu entry gets the icon. Updates come from this project's releases, never from LightCraft's, which
+/// would put the original app in its place.
 #[cfg(not(target_arch = "wasm32"))]
 pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
     icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.lightcraft.png")),
     accent: Some([0xf2, 0xa5, 0x16]),
+    name: brand::NAME,
+    repo: "codemew/PhoneCraft",
+    developer: "the PhoneCraft contributors",
     ..craft_update::suite::LIGHTCRAFT
 };
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod agents;
+pub mod brand;
 pub mod brush_live;
 pub mod bug_report;
 pub mod canvas_keys;

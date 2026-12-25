@@ -137,7 +137,7 @@ pub(crate) fn shown_toast(ui: &crate::state::UiState, now: f64) -> Option<(Strin
     let lines: Vec<(&str, f64)> = lines.into_iter().flatten().filter(|(_, until)| now <= *until).collect();
     // (the fade belongs to what stays longest)
     let until = lines.iter().map(|(_, until)| *until).reduce(f64::max)?;
-    Some((lines.iter().map(|(text, _)| *text).collect::<Vec<_>>().join("\n"), until))
+    Some((lines.iter().map(|(text, _)| crate::brand::renamed(text)).collect::<Vec<_>>().join("\n"), until))
 }
 
 /// The HUD toast at the bottom centre of the canvas.

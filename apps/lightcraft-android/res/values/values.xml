@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- the app icon's field (assets/app-icon/README.md) -->
-    <color name="icon_field">#f2a516</color>
     <!-- the window before the first frame, and behind the system's bars -->
     <color name="window">#0c0c0c</color>
-    <style name="LightCraft" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+    <style name="PhoneCraft" parent="@android:style/Theme.DeviceDefault.NoActionBar">
         <item name="android:windowBackground">@color/window</item>
         <item name="android:statusBarColor">@color/window</item>
         <item name="android:navigationBarColor">@color/window</item>

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### PhoneCraft: a name and an icon of its own
+- The app is now called PhoneCraft and has its own icon, the letters PCr on a tile that folds. It is still based on
+  the original app by the ArtCraft team and takes its updates.
+- On Android the library is made in `Pictures/PhoneCraft Library` and exports go to `Pictures/PhoneCraft Exports`. A
+  library from an earlier test version opens where it is.
+- Help, feedback and updates lead to PhoneCraft's own project page.
+
 ### LightCraft on Android, for phones that fold
 - LightCraft now builds as an Android app (`docs/android.md`). It works on the photos in the phone's own storage and
   follows the screen as it is folded, unfolded and turned: unfolded, the photo and the panels are side by side; folded,

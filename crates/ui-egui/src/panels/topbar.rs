@@ -26,7 +26,7 @@ fn window_handle(ui: &mut egui::Ui, bar: Rect) {
 pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
     // room for the traffic lights; in full screen they are gone, and the sidebar button sits as far
-    // from the left edge as the Discord button from the right (12 margin + 4)
+    // from the left edge as the last button from the right (12 margin + 4)
     let left = match (app.integrated_titlebar, app.window_is_fullscreen) {
         (true, false) => 78,
         (true, true) => 16,
@@ -49,7 +49,7 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
             // traffic lights' room, and full screen gives that room back. Centring on `full` moved
             // the field, and changed its width, every time that room changed (issue #2365).
             let bar = Rect::from_min_max(pos2(full.left() - left as f32, full.top()), pos2(full.right() + 12.0, full.bottom()));
-            // The field stops short of the filter icon and the seven icons on the right; centred,
+            // The field stops short of the filter icon and the icons on the right; centred,
             // it is twice the room between the window's centre and them.
             let room = 2.0 * (full.right() - 310.0 - bar.center().x);
             if app.touch.is_some() && room < 190.0 {
@@ -87,9 +87,9 @@ fn narrow(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, full: Rect) {
     const ICON: f32 = 40.0;
     let left = nav_buttons(app, ui, full.left(), false) + 8.0;
     let room = full.right() - left - SEARCH - FILTER;
-    let icons = (room / ICON).floor().clamp(2.0, 6.0) as usize;
+    let icons = (room / ICON).floor().clamp(2.0, 5.0) as usize;
     let x = right_icons(app, ui, t, full, icons);
-    let first = if icons > 5 {
+    let first = if icons > 4 {
         appearance_button(app, ui, t, full, x);
         x - ICON
     } else {
@@ -259,7 +259,6 @@ fn right_icons(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, full: Rec
         None => crate::i18n::tr("Import Photos…").to_string(),
     };
     for (id, icon, tip, cmd) in [
-        ("discord", Icon::Chat, "Join the ArtCraft community on Discord", "app.discord"),
         ("cloud", Icon::Cloud, cloud_tip, ""),
         ("help", Icon::Help, "Keyboard shortcuts", "app.shortcuts"),
         ("share", Icon::Share, "Export", "dialog.export"),
@@ -275,8 +274,7 @@ fn right_icons(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, full: Rec
             "cloud" | "share" => 0,
             "import" => 1,
             "bell" => 2,
-            "help" => 3,
-            _ => 4,
+            _ => 3,
         };
         if before >= most {
             continue;

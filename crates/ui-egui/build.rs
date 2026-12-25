@@ -22,8 +22,13 @@ use std::{
     path::PathBuf,
 };
 
+/// The name the messages get on the screen (`src/brand.rs`).
+#[path = "src/brand/names.rs"]
+mod names;
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=src/brand/names.rs");
     // The directory itself, so a catalog added or removed reruns this script.
     println!("cargo:rerun-if-changed=locales");
     let out = PathBuf::from(env::var("OUT_DIR")?);
@@ -80,15 +85,16 @@ fn generate() -> Result<String, Box<dyn std::error::Error>> {
         source.push_str(&format!("    ({en} $(, $($args:tt)*)?) => {{\n        match $crate::i18n::language() {{\n"));
         for (_, variant, messages) in &catalogs {
             if let Some(translated) = messages.get(english) {
-                let translated = serde_json::to_string(translated)?;
+                let translated = serde_json::to_string(&names::renamed(translated))?;
                 source.push_str(&format!("            $crate::i18n::Locale::{variant} => format!({translated} $(, $($args)*)?),\n"));
             }
         }
-        source.push_str(&format!("            _ => format!({en} $(, $($args)*)?),\n        }}\n    }};\n"));
+        let named = serde_json::to_string(&names::renamed(english))?;
+        source.push_str(&format!("            _ => format!({named} $(, $($args)*)?),\n        }}\n    }};\n"));
     }
     source.push_str(concat!(
         "    ($english:literal $(, $($args:tt)*)?) => {\n",
-        "        format!($english $(, $($args)*)?)\n",
+        "        $crate::brand::filled($english, format!($english $(, $($args)*)?))\n",
         "    };\n",
         "}\n",
         "\n",

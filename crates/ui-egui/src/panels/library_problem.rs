@@ -1213,11 +1213,12 @@ pub fn show(app: &mut LightcraftApp, ctx: &egui::Context, blocked: bool) {
     let t = Tokens::get(ctx);
     note_first_draw(app, WindowMode::Error);
     let mut choice = None;
+    let error = crate::brand::renamed(&problem.error);
     // what the window says, in one piece, for a screen reader: the labels below are separate nodes
     let description = if problem.path.is_empty() {
-        format!("{} {} {EXPLANATION}", crate::i18n::tr("LightCraft couldn't find where to keep your library."), problem.error)
+        format!("{} {} {EXPLANATION}", crate::i18n::tr("LightCraft couldn't find where to keep your library."), error)
     } else {
-        format!("{} {}. {} {EXPLANATION}", crate::i18n::tr("LightCraft couldn't open the library at"), problem.path, problem.error)
+        format!("{} {}. {} {EXPLANATION}", crate::i18n::tr("LightCraft couldn't open the library at"), problem.path, error)
     };
     let can_pick = app.services.pick_folder.is_some();
     let shown = blocking_window(
@@ -1233,7 +1234,7 @@ pub fn show(app: &mut LightcraftApp, ctx: &egui::Context, blocked: bool) {
                 ui.label(RichText::new(crate::i18n::tr("LightCraft couldn't open the library at")).color(t.text_label));
                 ui.add(egui::Label::new(RichText::new(&problem.path).font(Tokens::role(ui, TypeRole::BodyStrong)).color(t.text)).selectable(true));
             }
-            ui.add(egui::Label::new(RichText::new(&problem.error).color(t.caution)).wrap().selectable(true));
+            ui.add(egui::Label::new(RichText::new(error.as_ref()).color(t.caution)).wrap().selectable(true));
             ui.label(RichText::new(EXPLANATION).color(t.text_dim));
         },
         |ui| {
@@ -1396,7 +1397,7 @@ fn show_chooser(app: &mut LightcraftApp, ctx: &egui::Context, problem: &LibraryP
                 }
             });
             if !problem.error.is_empty() {
-                ui.add(egui::Label::new(RichText::new(&problem.error).color(t.caution)).wrap().selectable(true));
+                ui.add(egui::Label::new(RichText::new(crate::brand::renamed(&problem.error)).color(t.caution)).wrap().selectable(true));
             }
             ui.horizontal(|ui| {
                 remove |= action_button(ui, CHOOSER_WINDOW_ID, "libraryForget", "Remove from List", selected.is_some());

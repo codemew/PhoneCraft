@@ -1,5 +1,5 @@
 //! `cargo xtask android`: build `apps/lightcraft-android` and package it as an installable, signed APK in
-//! `<target>/android/lightcraft.apk`, with the Android SDK's own command-line tools (no Gradle, no Java code).
+//! `<target>/android/phonecraft.apk`, with the Android SDK's own command-line tools (no Gradle, no Java code).
 //!
 //! It needs the SDK's `build-tools`, a `platforms;android-*` and an NDK (`docs/android.md` says how to get them), and
 //! the Rust target. The signing key is `LIGHTCRAFT_ANDROID_KEYSTORE`, or one made on first use in the user's home:
@@ -182,7 +182,7 @@ fn signing_key() -> Result<Key, String> {
     if !key.file.is_file() {
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let mut c = Command::new("keytool");
-        c.args(["-genkeypair", "-keyalg", "RSA", "-keysize", "4096", "-validity", "10000", "-dname", "CN=LightCraft local build", "-keystore"])
+        c.args(["-genkeypair", "-keyalg", "RSA", "-keysize", "4096", "-validity", "10000", "-dname", "CN=PhoneCraft local build", "-keystore"])
             .arg(&key.file)
             .args(["-storepass", &key.password, "-keypass", &key.password, "-alias", &key.alias]);
         step(c, &format!("keytool -genkeypair → {}", key.file.display()))?;
@@ -236,17 +236,12 @@ pub fn run(args: &[&str]) -> Result<(), String> {
     }
     let app = root().join("apps/lightcraft-android");
 
-    // the resources, with the project's app icon among them
-    let compiled = work.join("compiled");
-    std::fs::create_dir_all(&compiled).map_err(|e| format!("{}: {e}", compiled.display()))?;
-    let icon = work.join("res/drawable-nodpi/app_icon.png");
-    copy(&root().join("assets/app-icon/hicolor/512x512/apps/ai.storyteller.lightcraft.png"), &icon)?;
-    for dir in [app.join("res"), work.join("res")] {
-        let mut c = sdk.tool("aapt2");
-        let name = if dir.starts_with(&work) { "icon.zip" } else { "res.zip" };
-        c.args(["compile", "--dir"]).arg(&dir).arg("-o").arg(compiled.join(name));
-        step(c, &format!("aapt2 compile {}", dir.display()))?;
-    }
+    // the resources
+    let compiled = work.join("res.zip");
+    std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
+    let mut c = sdk.tool("aapt2");
+    c.args(["compile", "--dir"]).arg(app.join("res")).arg("-o").arg(&compiled);
+    step(c, "aapt2 compile")?;
     let assets = work.join("assets");
     copy_licences(&assets.join("licences"))?;
     let unsigned = work.join("unsigned.apk");
@@ -261,8 +256,7 @@ pub fn run(args: &[&str]) -> Result<(), String> {
         .arg(app.join("AndroidManifest.xml"))
         .arg("-o")
         .arg(&unsigned)
-        .arg(compiled.join("res.zip"))
-        .arg(compiled.join("icon.zip"));
+        .arg(&compiled);
     step(c, "aapt2 link")?;
 
     // The code, without the symbols a phone has no use for: stored rather than compressed, on 16 KB pages, so
@@ -289,12 +283,12 @@ pub fn run(args: &[&str]) -> Result<(), String> {
     let report = c.output().map_err(|e| format!("zipalign -c: {e}"))?;
     libraries_stored(&String::from_utf8_lossy(&report.stdout))?;
     if options.unsigned {
-        let apk = out.join("lightcraft-unsigned.apk");
+        let apk = out.join("phonecraft-unsigned.apk");
         copy(&aligned, &apk)?;
         println!("{} (version {version}): no phone installs it before `apksigner` signs it", apk.display());
         return Ok(());
     }
-    let apk = out.join("lightcraft.apk");
+    let apk = out.join("phonecraft.apk");
     let key = signing_key()?;
     let mut c = sdk.tool("apksigner");
     c.args(["sign", "--ks"])
@@ -311,7 +305,7 @@ pub fn run(args: &[&str]) -> Result<(), String> {
         let adb = sdk.root.join("platform-tools").join(format!("adb{}", std::env::consts::EXE_SUFFIX));
         let mut c = Command::new(&adb);
         c.args(["install", "-r"]).arg(&apk);
-        step(c, "adb install -r lightcraft.apk")?;
+        step(c, "adb install -r phonecraft.apk")?;
         let mut c = Command::new(&adb);
         c.args(["shell", "am", "start", "-n", &format!("{PACKAGE}/{ACTIVITY}")]);
         step(c, "adb shell am start")?;

@@ -17,9 +17,9 @@
         android:largeScreens="true" android:xlargeScreens="true" />
 
     <application
-        android:label="LightCraft"
+        android:label="PhoneCraft"
         android:icon="@mipmap/ic_launcher"
-        android:theme="@style/LightCraft"
+        android:theme="@style/PhoneCraft"
         android:hasCode="false"
         android:allowBackup="false"
         android:extractNativeLibs="false"

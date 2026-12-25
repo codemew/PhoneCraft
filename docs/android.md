@@ -1,4 +1,4 @@
-# LightCraft on Android
+# PhoneCraft on Android
 
 `apps/lightcraft-android` runs the same engine and egui interface as the desktop app on an Android phone or
 tablet, in a `NativeActivity` drawn with Vulkan. There is no Java or Kotlin code. It is laid out for foldables: the
@@ -19,7 +19,7 @@ One-time setup, on any computer:
 3. Set `ANDROID_HOME` to the SDK's folder, unless it is in the place Android Studio puts it.
 
 ```sh
-cargo xtask android             # → <target>/android/lightcraft.apk
+cargo xtask android             # → <target>/android/phonecraft.apk
 cargo xtask android --install   # build, then install and start it on the phone connected over USB
 cargo xtask android --dev       # unoptimized (faster to compile, slow to run)
 cargo xtask android --dist      # slower to compile, for a smaller and slightly faster app (thin LTO)
@@ -27,7 +27,7 @@ cargo xtask android --emulator  # for an x86_64 emulator instead of a phone
 ```
 
 `--install` needs USB debugging: on the phone, tap Settings ▸ About phone ▸ Software information ▸ Build number seven
-times, then turn on Settings ▸ Developer options ▸ USB debugging. Without a cable, copy `lightcraft.apk` to the phone,
+times, then turn on Settings ▸ Developer options ▸ USB debugging. Without a cable, copy `phonecraft.apk` to the phone,
 tap it in the phone's file manager and allow that app to install unknown apps.
 
 **The signing key.** Android installs an update only over an app signed with the same key. The first build makes a key
@@ -44,14 +44,14 @@ desktop.
 ## Releases
 
 [`android-release.yml`](../.github/workflows/android-release.yml) builds the app on GitHub and drafts a GitHub Release
-**LightCraft for Android v&lt;version&gt;** with `lightcraft-<version>-android-arm64.apk` and its checksum.
+**PhoneCraft for Android v&lt;version&gt;** with `phonecraft-<version>-android-arm64.apk` and its checksum.
 
 Once, give it a signing key. Every later release must be signed with the same one, so keep a copy of the file and its
 password somewhere safe:
 
 ```sh
 keytool -genkeypair -keystore lightcraft-release.keystore -alias lightcraft -keyalg RSA -keysize 4096 \
-  -validity 10000 -dname "CN=LightCraft"
+  -validity 10000 -dname "CN=PhoneCraft"
 base64 < lightcraft-release.keystore   # the value of ANDROID_KEYSTORE
 ```
 
@@ -73,20 +73,21 @@ A run replaces the draft of the same version, and refuses a version that is publ
 and releases nothing; so does a pull request that changes the packaging. The unsigned app is then in the run's
 artifacts. The key is given only to the job that signs, not to the one that compiles the dependencies.
 
-A fork that publishes a changed version must follow
-[`docs/brand/LICENSE-brand.txt`](brand/LICENSE-brand.txt) (no ArtCraft name or marks).
+The app must not carry the ArtCraft name or logos: [Taking LightCraft's updates](upstream.md#the-originals-brand).
 
 ## First start
 
-LightCraft works on photo files where they are, and keeps its library in `Pictures/LightCraft Library` in the phone's
+PhoneCraft works on photo files where they are, and keeps its library in `Pictures/PhoneCraft Library` in the phone's
 storage. Android allows that only with **All files access**: the first start shows a window whose **Open Settings**
 button leads to that switch. Turn it on, come back, and the library opens. **Continue Without Saving** tries the app
 without it.
 
-Android then asks once whether LightCraft may use photos and videos. That is for the places they were taken at: without
+Android then asks once whether PhoneCraft may use photos and videos. That is for the places they were taken at: without
 **Allow all**, Android hides the GPS position in every photo it hands over, and the copies in the library lack it.
 
-The library outlives the app: remove and reinstall LightCraft, allow the access again, and it is all there. A
+A library that an earlier test version made in `Pictures/LightCraft Library` stays there and opens as before.
+
+The library outlives the app: remove and reinstall PhoneCraft, allow the access again, and it is all there. A
 `.nomedia` file in it keeps its thumbnails out of the phone's Gallery.
 
 ## Fingers
@@ -131,7 +132,7 @@ lightcraft-cli snapshot --demo --touch --size 416x657 --scale 3 -o folded.png
 
 ## What is different from the desktop
 
-- Files and folders are chosen in LightCraft's own window (`crates/ui-egui/src/file_browser.rs`): Android's chooser
+- Files and folders are chosen in PhoneCraft's own window (`crates/ui-egui/src/file_browser.rs`): Android's chooser
   answers with a document, not with a path the engine can open. A card or drive on the USB port is listed there when
   Android gives apps a folder for it.
 - Edits are written to the library's log as they are made, and settings every second: Android can end an app in the

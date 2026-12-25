@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The app icon (assets/app-icon/lightcraft-1024.png, copied in as app_icon by `cargo xtask android`), inside the
-     part of an adaptive icon every launcher shows, on the icon's own colour. -->
+<!-- The app icon (assets/app-icon/lightcraft.svg) in layers, so that a launcher can cut it to its own shape. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/icon_field" />
-    <foreground>
-        <inset android:drawable="@drawable/app_icon" android:inset="16%" />
-    </foreground>
+    <background android:drawable="@drawable/ic_launcher_field" />
+    <foreground android:drawable="@drawable/ic_launcher_letters" />
+    <monochrome android:drawable="@drawable/ic_launcher_letters" />
 </adaptive-icon>

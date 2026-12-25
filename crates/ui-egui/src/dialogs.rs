@@ -2535,11 +2535,13 @@ pub(crate) fn show_root(app: &mut LightcraftApp, root: &mut egui::Ui, blocked: b
         None => crate::channel::display_version(),
     };
     let info = AboutInfo::new(crate::channel::name(), crate::i18n::tr("A clean-room, pure-Rust photo library and raw developer."), version)
-        .community(AboutLink::new(crate::i18n::tr("Join the ArtCraft Discord"), crate::links::DISCORD))
         .links([
-            AboutLink::new(crate::i18n::tr("LightCraft website"), crate::links::APP_PAGE),
             AboutLink::new(crate::i18n::tr("Source code on GitHub"), crate::links::GITHUB),
-            AboutLink::new(crate::i18n::tr("ArtCraft — more creative apps"), crate::links::WEBSITE),
+            // (in plain words, as its brand licence allows a changed version to say it)
+            AboutLink::new(
+                crate::i18n::tr_format!("Based on {original} by the ArtCraft team", original = crate::brand::ORIGINAL),
+                crate::links::ORIGINAL,
+            ),
         ])
         .built_with(crate::i18n::tr_format!(
             "MIT OR Apache-2.0. Fonts: {} (OFL). Icons: original.",

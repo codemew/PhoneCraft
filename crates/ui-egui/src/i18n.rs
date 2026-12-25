@@ -243,7 +243,7 @@ pub(crate) fn framework_host(language: Locale) -> Option<std::sync::Arc<craft::h
         .entry(language)
         .or_insert_with(|| {
             let (i18n, lang) = (framework_catalogs(), framework_lang(language)?);
-            let app = craft::host::AppInfo { id: "lightcraft", name: APP_NAME, version: env!("CARGO_PKG_VERSION") };
+            let app = craft::host::AppInfo { id: "lightcraft", name: crate::brand::NAME, version: env!("CARGO_PKG_VERSION") };
             Some(Arc::new(craft::host::Host::builder(app).i18n(Arc::clone(i18n)).lang(lang).build()))
         })
         .clone()
@@ -254,12 +254,12 @@ pub(crate) fn framework_host(language: Locale) -> Option<std::sync::Arc<craft::h
 /// [`framework_host`]'s are: a new host is a new generation.
 pub(crate) fn english_host() -> std::sync::Arc<craft::host::Host> {
     static HOST: std::sync::OnceLock<std::sync::Arc<craft::host::Host>> = std::sync::OnceLock::new();
-    let app = craft::host::AppInfo { id: "lightcraft", name: APP_NAME, version: env!("CARGO_PKG_VERSION") };
+    let app = craft::host::AppInfo { id: "lightcraft", name: crate::brand::NAME, version: env!("CARGO_PKG_VERSION") };
     std::sync::Arc::clone(HOST.get_or_init(|| std::sync::Arc::new(craft::host::Host::builder(app).build())))
 }
 
-/// The application name the framework's `{app}` words stand for.
-const APP_NAME: &str = "LightCraft";
+/// The application name the catalogs write where the framework's words have `{app}`.
+const APP_NAME: &str = crate::brand::ORIGINAL;
 
 /// `language` in [`framework_catalogs`].
 pub(crate) fn framework_lang(language: Locale) -> Option<craft::i18n::Lang> {
@@ -369,7 +369,7 @@ pub fn command_label<'a>(id: &str, label: &'a str) -> &'a str {
 
 fn tr_ctx_in<'a>(language: Locale, context: &str, source: &'a str) -> &'a str {
     match language.catalog().get(&format!("{context}|{source}")) {
-        Some(translation) => translation.as_str(),
+        Some(translation) => crate::brand::message(translation),
         None => tr_in(language, source),
     }
 }
@@ -378,14 +378,14 @@ fn tr_ctx_in<'a>(language: Locale, context: &str, source: &'a str) -> &'a str {
 /// out for as long as the `'static` key it was looked up by.
 fn tr_in(language: Locale, source: &str) -> &str {
     if language.catalog().is_empty() {
-        return source;
+        return crate::brand::message(source);
     }
     thread_local! {
         static VERBATIM: RefCell<BTreeMap<Locale, BTreeMap<String, &'static str>>> = const { RefCell::new(BTreeMap::new()) };
     }
     VERBATIM.with_borrow_mut(|cache| {
         let verbatim = cache.entry(language).or_insert_with(|| catalog_verbatim(language));
-        verbatim.get(source).copied().unwrap_or(source)
+        crate::brand::message(verbatim.get(source).copied().unwrap_or(source))
     })
 }
 

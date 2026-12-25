@@ -1,5 +1,5 @@
 # The Android app: builds the APK, signs it and creates or updates the draft GitHub Release
-# "LightCraft for Android v<version>". See docs/android.md, "Releases".
+# "PhoneCraft for Android v<version>". See docs/android.md, "Releases".
 name: Android release
 
 on:
@@ -78,7 +78,7 @@ jobs:
         uses: storytold/craft-common-actions/actions/resolve-version@main
         with:
           input-version: ${{ steps.asked.outputs.version }}
-          app-title: LightCraft for Android
+          app-title: PhoneCraft for Android
       - name: Decide what to do
         id: plan
         env:
@@ -169,7 +169,7 @@ jobs:
         run: cargo xtask android --unsigned --features heif
       - name: Check the app
         run: |
-          apk=target/android/lightcraft-unsigned.apk
+          apk=target/android/phonecraft-unsigned.apk
           tools="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS"
           "$tools/aapt2" dump badging "$apk" >"$RUNNER_TEMP/badging.txt"
           cat "$RUNNER_TEMP/badging.txt"
@@ -185,7 +185,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-unsigned
-          path: target/android/lightcraft-unsigned.apk
+          path: target/android/phonecraft-unsigned.apk
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
@@ -220,10 +220,10 @@ jobs:
           trap 'rm -f "$keystore"' EXIT
           printf '%s' "$KEYSTORE" | base64 --decode >"$keystore"
           mkdir signed
-          apk="signed/lightcraft-$VERSION-android-arm64.apk"
+          apk="signed/phonecraft-$VERSION-android-arm64.apk"
           tools="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS"
           "$tools/apksigner" sign --ks "$keystore" --ks-pass env:KEYSTORE_PASSWORD --v4-signing-enabled false \
-            --out "$apk" lightcraft-unsigned.apk
+            --out "$apk" phonecraft-unsigned.apk
           "$tools/zipalign" -c -P 16 4 "$apk"
           # Android updates the app only while this certificate stays the same.
           "$tools/apksigner" verify --print-certs "$apk" | grep 'certificate SHA-256' | tee -a "$GITHUB_STEP_SUMMARY"
@@ -237,7 +237,7 @@ jobs:
       - uses: storytold/craft-common-actions/actions/draft-release@main
         with:
           version: ${{ needs.version.outputs.version }}
-          app-title: LightCraft for Android
+          app-title: PhoneCraft for Android
           tag-prefix: android-v
           prerelease: ${{ needs.version.outputs.prerelease }}
           github-token: ${{ github.token }}

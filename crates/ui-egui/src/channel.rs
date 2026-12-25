@@ -10,8 +10,8 @@
 pub const APP_ID: &str = "ai.storyteller.lightcraft";
 /// The window/Wayland id and (on Windows) the AppUserModelID of the Nightly channel.
 pub const NIGHTLY_APP_ID: &str = "ai.storyteller.lightcraft.nightly-v1";
-pub const APP_NAME: &str = "LightCraft";
-pub const NIGHTLY_APP_NAME: &str = "LightCraft Nightly";
+pub const APP_NAME: &str = crate::brand::NAME;
+pub const NIGHTLY_APP_NAME: &str = "PhoneCraft Nightly";
 
 /// Immutable startup identity. The desktop selects it before any UI/runtime service is created.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

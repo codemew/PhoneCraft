@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Search [existing issues](https://github.com/storytold/lightcraft/issues?q=is%3Aissue) first. Use a reaction to support an existing request, or add details about your workflow there.
+        Search [existing issues](https://github.com/codemew/PhoneCraft/issues?q=is%3Aissue) first. Use a reaction to support an existing request, or add details about your workflow there.
         Issues are public; keep private photo metadata, file paths, and credentials out of examples.
   - type: textarea
     id: problem
@@ -18,7 +18,7 @@ body:
     id: proposal
     attributes:
       label: Desired behavior
-      description: Explain what LightCraft should do, with a concrete example if possible.
+      description: Explain what PhoneCraft should do, with a concrete example if possible.
     validations:
       required: true
   - type: textarea

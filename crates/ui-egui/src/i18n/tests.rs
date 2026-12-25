@@ -180,7 +180,7 @@ fn the_welcome_tour_is_translated_in_every_catalog() {
 #[test]
 fn startup_failure_message_names_the_error_and_the_log() {
     let (title, text) = startup_failed_message("no adapter", Some("/home/a/.config/lightcraft/logs/lightcraft.log"));
-    assert_eq!(title, "LightCraft could not start");
+    assert_eq!(title, "PhoneCraft could not start");
     assert!(text.contains("no adapter") && text.ends_with("lightcraft.log"), "{text}");
     assert!(!startup_failed_message("no adapter", None).1.contains("log file"));
 }
@@ -1780,7 +1780,7 @@ fn framework_words_follow_the_language() {
         let lang = framework_lang(language).unwrap_or_else(|| panic!("{language:?} is offered"));
         let about = language.tr("About LightCraft");
         assert_ne!(about, "About LightCraft", "{language:?} translates the About title");
-        assert_eq!(i18n.t(lang, "About {app}").replace("{app}", "LightCraft"), about);
+        assert_eq!(i18n.t(lang, "About {app}").replace("{app}", crate::brand::NAME), about);
         assert_eq!(i18n.t(lang, "Settings"), language.tr("Settings"));
         assert_eq!(i18n.t(lang, "no catalog has this text"), "no catalog has this text");
         // one host per language: the framework sees the same generation every frame

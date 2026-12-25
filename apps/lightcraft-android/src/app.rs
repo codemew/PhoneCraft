@@ -10,7 +10,7 @@ use eframe::egui_wgpu::{self, WgpuConfiguration, WgpuSetup};
 use lightcraft_engine::{Session, gpu};
 use lightcraft_ui_egui::panels::library_problem::{Launch, LibraryProblem, launch_plan, missing_library_reason, remember_default_library};
 use lightcraft_ui_egui::panels::notices::{self, Notice};
-use lightcraft_ui_egui::{LightcraftApp, Services, touch};
+use lightcraft_ui_egui::{LightcraftApp, Services, brand, touch};
 use winit::error::EventLoopError;
 use winit::event_loop::EventLoop;
 use winit::platform::android::EventLoopBuilderExtAndroid as _;
@@ -21,7 +21,9 @@ use crate::prefs::{self, Writer};
 use crate::{java, screen};
 
 /// The library's folder in shared storage: it outlives the app when that is removed.
-const LIBRARY: &str = "Pictures/LightCraft Library";
+const LIBRARY: &str = "Pictures/PhoneCraft Library";
+/// What it was called before the app had its own name.
+const EARLIER_LIBRARY: &str = "Pictures/LightCraft Library";
 /// How often a session waiting for the storage permission looks whether it came.
 const PERMISSION_CHECK: Duration = Duration::from_millis(500);
 /// How long after the permission the storage itself may still refuse the app.
@@ -56,7 +58,7 @@ fn open(android: AndroidApp, folders: Folders) -> Result<(), EventLoopError> {
         Ok(Box::new(Host::new(cc, android, folders)?) as Box<dyn eframe::App>)
     });
     let options = eframe::NativeOptions { renderer: eframe::Renderer::Wgpu, wgpu_options: graphics(), ..Default::default() };
-    let mut app = NotBeforeTheWindow::new(eframe::create_native("LightCraft", options, host, &event_loop));
+    let mut app = NotBeforeTheWindow::new(eframe::create_native(brand::NAME, options, host, &event_loop));
     event_loop.run_app(&mut app)
 }
 
@@ -116,7 +118,8 @@ impl Folders {
     }
 
     fn library(&self) -> PathBuf {
-        self.storage.join(LIBRARY)
+        let earlier = self.storage.join(EARLIER_LIBRARY);
+        if lightcraft_engine::library::is_library(&earlier) { earlier } else { self.storage.join(LIBRARY) }
     }
 
     /// Whether the storage lets the app work where the library goes.

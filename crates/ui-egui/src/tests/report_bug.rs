@@ -69,7 +69,7 @@ fn the_report_file_and_the_issue_hold_what_was_chosen() {
     assert_eq!(*revealed.lock().unwrap(), vec![path.clone()]);
     let url = opened.lock().unwrap().last().cloned().expect("the issue opened");
     assert!(
-        url.starts_with("https://github.com/storytold/lightcraft/issues/new?title=Bug%3A%20Export%20hangs")
+        url.starts_with("https://github.com/codemew/PhoneCraft/issues/new?title=Bug%3A%20Export%20hangs")
             && url.len() <= crate::bug_report::MAX_URL,
         "{url}"
     );

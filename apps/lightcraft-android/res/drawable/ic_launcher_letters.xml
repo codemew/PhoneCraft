@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The letters of assets/app-icon/lightcraft.svg (the same paths), inside the middle that every launcher shows. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="800" android:viewportHeight="800">
+    <group android:translateX="144" android:translateY="144">
+        <path android:strokeColor="#ffc857" android:strokeWidth="38"
+            android:pathData="M76,351V161M76,180H112A43,43 0 0 1 112,266H76" />
+        <path android:strokeColor="#ffc857" android:strokeWidth="38"
+            android:pathData="M328.9,197.8A76,76 0 1 0 328.9,314.2" />
+        <path android:strokeColor="#ffc857" android:strokeWidth="38"
+            android:pathData="M378,351V214M378,290C378,252 402,233 450,233" />
+    </group>
+</vector>
