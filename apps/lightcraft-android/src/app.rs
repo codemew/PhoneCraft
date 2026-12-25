@@ -38,8 +38,9 @@ pub fn run(android: AndroidApp) {
             Ok(Box::new(Host::new(cc, android, folders)?))
         })
     });
-    if let Err(e) = result {
-        log::error!("the window couldn't be opened: {e}");
+    match result {
+        Ok(()) => log::info!("the window is closed"),
+        Err(e) => log::error!("the window couldn't be opened: {e}"),
     }
     // android-activity now finishes the activity; the process goes with it
     quitting.store(true, Ordering::Relaxed);

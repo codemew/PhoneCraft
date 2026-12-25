@@ -347,6 +347,29 @@ fn a_folded_phone_shows_the_photo_above_the_tools() {
     assert_eq!(h.app.ui.docking, saved, "folding changes nothing in the saved layout");
 }
 
+/// A phone's window reaches under the clock, the navigation bar and the on-screen keyboard; nothing to tap may.
+#[test]
+fn the_interface_keeps_clear_of_the_systems_bars() {
+    for size in [FOLDED, UNFOLDED] {
+        let mut h = phone(size);
+        let window = Rect::from_min_size(Pos2::ZERO, size.into());
+        let bars = egui::epaint::MarginF32 { left: 0.0, right: 12.0, top: 40.0, bottom: 60.0 };
+        let raw = RawInput { screen_rect: Some(window), safe_area_insets: Some(egui::SafeAreaInsets(bars)), ..Default::default() };
+        h.view.run(raw, |_| {});
+        h.app.ui.view = ViewMode::Detail;
+        h.app.ui.right = crate::state::RightPanel::Edit;
+        for _ in 0..8 {
+            h.step();
+        }
+        let room = window - bars;
+        let photo = h.app.canvas_rect.unwrap();
+        let bar = ["icon:sidebar", "icon:share", "field:search", "panel:right_panel"].map(|id| shows(&h, id));
+        for r in bar.into_iter().chain([photo]) {
+            assert!(room.contains_rect(r), "{size:?}: {r} is not in {room}");
+        }
+    }
+}
+
 /// The bar's buttons and the search field used to lie on top of each other on a narrow screen.
 #[test]
 fn a_folded_phones_top_bar_overlaps_nothing() {

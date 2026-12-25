@@ -1480,7 +1480,13 @@ impl LightcraftApp {
         }
         crate::shortcuts::hold_alt_digits(self, &ctx);
         self.ui_pass(&ctx);
-        self.draw_window(ui);
+        if self.touch.is_some() {
+            // egui hands over the whole window, which on a phone reaches under the system's bars, the camera and the
+            // on-screen keyboard. (Always in a child, so nothing changes its id as the keyboard comes and goes.)
+            ui.scope_builder(egui::UiBuilder::new().max_rect(ctx.content_rect()), |ui| self.draw_window(ui));
+        } else {
+            self.draw_window(ui);
+        }
         crate::shortcuts::finish_deferred(self, &ctx);
         // Capture for the next input pass using the sidebar visibility and focus just drawn.
         crate::shortcuts::hold_folder_branch_shortcuts(self, &ctx);

@@ -24,14 +24,15 @@
         android:allowBackup="false"
         android:extractNativeLibs="false"
         android:resizeableActivity="true">
-        <!-- Every change of the screen is listed: folding, unfolding, turning or resizing the window
-             goes on with the same photo and edit instead of starting the app again. -->
+        <!-- Every change there is, is listed: folding, unfolding, turning or resizing the window, and new
+             colours or bolder text from the phone's settings, go on with the same photo and edit. For one that
+             is missing here Android closes the activity to start it again, which ends the app. -->
         <activity
             android:name="android.app.NativeActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="stateHidden|adjustResize"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|touchscreen|uiMode|fontScale|locale|layoutDirection|colorMode|mcc|mnc">
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|touchscreen|uiMode|fontScale|fontWeightAdjustment|grammaticalGender|assetsPaths|resourcesUnused|locale|layoutDirection|colorMode|mcc|mnc">
             <meta-data android:name="android.app.lib_name" android:value="lightcraft_android" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
