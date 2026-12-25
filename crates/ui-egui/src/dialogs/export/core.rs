@@ -506,8 +506,8 @@ fn export_watermark(
             field(ui, "Graphic", |ui| {
                 trailing_button_row(ui, |ui| {
                     if app.services.pick_files.is_some()
-                        && button(ui, "exportWmChoose", "Choose…", true)
-                        && let Some(f) = app.services.pick_files.as_mut().and_then(|pick| pick().into_iter().next())
+                        && let clicked = button(ui, "exportWmChoose", "Choose…", true)
+                        && let Some(f) = crate::pick::picture_here(app, ui.ctx(), "exportWmChoose", clicked)
                     {
                         wm.image = f;
                     }
@@ -702,9 +702,8 @@ fn export_destination_rows(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Token
         field(ui, "Folder", |ui| {
             trailing_button_row(ui, |ui| {
                 if app.services.pick_folder.is_some()
-                    && button(ui, "exportChooseFolder", "Choose…", true)
-                    && let Some(pick) = app.services.pick_folder.as_mut()
-                    && let Some(d) = pick()
+                    && let clicked = button(ui, "exportChooseFolder", "Choose…", true)
+                    && let Some(d) = crate::pick::folder_here(app, ui.ctx(), "exportChooseFolder", clicked)
                 {
                     *dir = d;
                 }

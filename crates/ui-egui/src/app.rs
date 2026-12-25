@@ -111,6 +111,7 @@ impl LightcraftApp {
             egui_ctx: None,
             dock_revealed: None,
             dock_room: None,
+            dock_share: crate::docking::STACK_SHARE,
             dock_front: None,
             dock_flyout: None,
             dock_focus: None,
@@ -194,6 +195,9 @@ impl LightcraftApp {
             crop_owner: None,
             wb_loupe: Default::default(),
             space_hand: None,
+            touch: None,
+            select_several: false,
+            file_browser: None,
             brush_live: None,
             loupe_shown: None,
             loupe_timing: Default::default(),
@@ -1471,6 +1475,9 @@ impl LightcraftApp {
         }
         let escape = std::mem::take(&mut self.text_save_escape) || ctx.input(|i| i.key_pressed(egui::Key::Escape));
         self.sync_theme(&ctx);
+        if self.touch.is_some() {
+            crate::touch::begin_pass(&ctx);
+        }
         crate::shortcuts::hold_alt_digits(self, &ctx);
         self.ui_pass(&ctx);
         self.draw_window(ui);

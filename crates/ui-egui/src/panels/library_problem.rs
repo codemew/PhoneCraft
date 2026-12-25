@@ -399,6 +399,9 @@ pub struct LibraryProblem {
     /// the empty mount point of a share that isn't connected yet (issue #3239). Choose Another
     /// Library… still creates one where asked.
     pub existing_only: bool,
+    /// The system hasn't allowed the app to use the files the library is among (a phone): the window asks for
+    /// that instead ([`crate::Services::ask_for_files`]).
+    pub needs_access: bool,
     /// The window lists the recent libraries to choose from instead (issue #1290); `error` then
     /// says why the last one tried didn't open.
     pub chooser: Option<Chooser>,
@@ -408,6 +411,11 @@ impl LibraryProblem {
     /// The window for a library at `path` that failed to open with `error`.
     pub fn new(path: impl Into<String>, error: impl Into<String>) -> LibraryProblem {
         LibraryProblem { path: path.into(), error: error.into(), can_retry: true, ..Default::default() }
+    }
+
+    /// The window that asks to be let at the files, for a library at `path`.
+    pub fn needs_access(path: impl Into<String>) -> LibraryProblem {
+        LibraryProblem { needs_access: true, ..LibraryProblem::new(path, "") }
     }
 
     /// The window listing the recent libraries, each checked now without writing anything
@@ -1089,7 +1097,7 @@ fn select(app: &mut LightcraftApp, at: usize) {
 
 /// One action button of a blocking window: a framework button at least 26 points tall, registered
 /// as `button:{id}` with its real response. True when it was clicked this pass.
-fn action_button(ui: &mut egui::Ui, window: &str, id: &str, label: &str, enabled: bool) -> bool {
+pub(crate) fn action_button(ui: &mut egui::Ui, window: &str, id: &str, label: &str, enabled: bool) -> bool {
     let enabled = enabled && ui.is_enabled();
     let mut button = Button::new(crate::i18n::tr(label).to_owned()).id_salt((window, id)).size(craft::theme::ControlSize::Sm).enabled(enabled);
     let size = button.measure_in(ui, Proposal::Ideal).max(vec2(0.0, 26.0));
@@ -1107,10 +1115,12 @@ fn action_button(ui: &mut egui::Ui, window: &str, id: &str, label: &str, enabled
 /// the window opened later stands above it). Dialogs are drawn before this window, and a quit
 /// prompt or settings notice suppresses this window entirely (`show` returns early), so neither is
 /// covered by it. `footer` draws the action buttons; returns how the dialog closed this pass (its
-/// Escape) and its response.
-fn blocking_window(
+/// Escape) and its response. `stack` is its place on the window's dialog stack; on a screen narrower than `width` it
+/// is as wide as fits.
+pub(crate) fn blocking_window(
     ctx: &egui::Context,
     id: &str,
+    stack: usize,
     title: &str,
     width: f32,
     body: impl FnMut(&mut egui::Ui),
@@ -1120,12 +1130,12 @@ fn blocking_window(
     use craft::ui::dialog::Dialog;
     use craft::ui::runtime::overlay::Backdrop;
     let (mut body, mut footer) = (body, footer);
+    let width = width.min(crate::dialogs::room_across(ctx));
     let mut shown = None;
     // The dialog mounts its own modal layer; this area only gives it a parent `Ui`.
-    // Above the dialog it covers on the dialog stack, below a prompt.
     let window = window_id(id);
     crate::dialogs::host_ui(ctx, egui::Id::unique((id, "host")), |ui| {
-        craft::ui::runtime::overlay::stack_place(ui, crate::dialogs::STACK_LIBRARY, window, window, |ui| {
+        craft::ui::runtime::overlay::stack_place(ui, stack, window, window, |ui| {
             let output = Dialog::new(crate::i18n::tr(title).to_owned())
                 .id(window_id(id))
                 .opened(Bind::given(true))
@@ -1193,6 +1203,12 @@ pub fn show(app: &mut LightcraftApp, ctx: &egui::Context, blocked: bool) {
         }
         return;
     }
+    if problem.needs_access {
+        note_first_draw(app, WindowMode::Error);
+        show_access(app, ctx, &problem);
+        app.library_window_input.drawn = Some(WindowMode::Error);
+        return;
+    }
     let t = Tokens::get(ctx);
     note_first_draw(app, WindowMode::Error);
     let mut choice = None;
@@ -1206,6 +1222,7 @@ pub fn show(app: &mut LightcraftApp, ctx: &egui::Context, blocked: bool) {
     let shown = blocking_window(
         ctx,
         ERROR_WINDOW_ID,
+        crate::dialogs::STACK_LIBRARY,
         "Your library couldn't be opened",
         440.0,
         |ui| {
@@ -1237,6 +1254,56 @@ pub fn show(app: &mut LightcraftApp, ctx: &egui::Context, blocked: bool) {
         crate::widgets::describe_dialog(ctx, response, &description);
     }
     app.library_window_input.drawn = Some(WindowMode::Error);
+    if let Some(c) = choice {
+        act(app, c);
+    }
+}
+
+/// Asks to be let at the files in the phone's storage, before anything can be opened there.
+fn show_access(app: &mut LightcraftApp, ctx: &egui::Context, problem: &LibraryProblem) {
+    let t = Tokens::get(ctx);
+    let why = crate::i18n::tr(
+        "LightCraft works on the photos in this phone's own storage and keeps its library there, so that they stay yours if you remove the app. Android asks you to allow that.",
+    );
+    let how = crate::i18n::tr("Tap Open Settings, turn on “Allow access to manage all files”, then come back here.");
+    let mut ask = false;
+    let mut choice = None;
+    let shown = blocking_window(
+        ctx,
+        ERROR_WINDOW_ID,
+        crate::dialogs::STACK_LIBRARY,
+        "Allow access to your photos",
+        440.0,
+        |ui| {
+            ui.add(egui::Label::new(RichText::new(why).color(t.text)).wrap());
+            ui.add(egui::Label::new(RichText::new(how).font(Tokens::role(ui, TypeRole::BodyStrong)).color(t.text)).wrap());
+            if !problem.path.is_empty() {
+                ui.label(RichText::new(crate::i18n::tr("The library:")).color(t.text_label));
+                ui.add(egui::Label::new(RichText::new(&problem.path).color(t.text_dim)).wrap());
+            }
+        },
+        |ui| {
+            for (id, label, c) in [
+                ("libraryAccess", "Open Settings", None),
+                ("libraryTemporary", "Continue Without Saving", Some(Choice::Temporary)),
+                ("libraryQuit", "Quit", Some(Choice::Quit)),
+            ] {
+                if action_button(ui, ERROR_WINDOW_ID, id, label, true) {
+                    match c {
+                        None => ask = true,
+                        c => choice = c,
+                    }
+                }
+            }
+        },
+    );
+    if let Some((_, response)) = &shown {
+        crate::widgets::announce_dialog(ctx, response, crate::widgets::Modal::Alert);
+        crate::widgets::describe_dialog(ctx, response, &format!("{why} {how}"));
+    }
+    if ask && let Some(ask) = app.services.ask_for_files.as_mut() {
+        ask();
+    }
     if let Some(c) = choice {
         act(app, c);
     }
@@ -1306,6 +1373,7 @@ fn show_chooser(app: &mut LightcraftApp, ctx: &egui::Context, problem: &LibraryP
     let shown = blocking_window(
         ctx,
         CHOOSER_WINDOW_ID,
+        crate::dialogs::STACK_LIBRARY,
         "Open a Library",
         500.0,
         |ui| {

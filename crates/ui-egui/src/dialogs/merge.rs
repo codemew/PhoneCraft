@@ -537,6 +537,7 @@ pub fn body(app: &mut LightcraftApp, ui: &mut egui::Ui, opts: &mut MergeDialog) 
                     crate::panels::detail::host::Target::new(crate::i18n::tr("Merge preview")).drag().pointer_only(),
                 );
                 crate::widgets::register_response("merge.preview", rect, &out.response);
+                crate::touch::canvas(ui, rect);
                 (out.clicked(), out.response.clone())
             });
             if let Some((tex, size, _, _)) = &app.merge.preview {

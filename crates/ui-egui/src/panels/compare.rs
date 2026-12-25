@@ -225,10 +225,10 @@ pub fn target_active(app: &LightcraftApp, params: &mut Value) {
 
 fn area_and_filmstrip(app: &mut LightcraftApp, ui: &mut egui::Ui) -> Rect {
     let full = ui.max_rect();
-    let film_h = if app.ui.filmstrip { crate::state::film_height(app.ui.film_height, full.height()) } else { 0.0 };
+    let film_h = super::detail::film_room(app, full.height());
     let canvas = Rect::from_min_max(full.min, pos2(full.right(), full.bottom() - film_h));
     app.canvas_rect = Some(canvas);
-    if app.ui.filmstrip {
+    if film_h > 0.0 {
         super::detail::filmstrip(app, ui, Rect::from_min_max(pos2(full.left(), canvas.bottom()), full.max), full.height());
     }
     canvas
@@ -334,6 +334,7 @@ fn photo_tile(
         area,
         super::detail::host::Target::new(app.session.catalog.photo(id).map(|p| p.file_name.clone()).unwrap_or_default()).drag(),
     );
+    crate::touch::canvas(ui, area);
     let Some(photo) = app.session.catalog.photo(id).cloned() else { return (area, area, resp) };
     let caption_h = 26.0;
     let img_area = Rect::from_min_max(area.min, pos2(area.right(), area.bottom() - caption_h));

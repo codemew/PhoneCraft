@@ -317,12 +317,18 @@ pub fn show(app: &mut LightcraftApp, ctx: &egui::Context, blocked: bool) {
     });
 }
 
+/// The widest a dialog's body can be in this window.
+pub(crate) fn room_across(ctx: &egui::Context) -> f32 {
+    (ctx.content_rect().width() - 2.0 * DIALOG_SCREEN_MARGIN - DIALOG_PADDING).max(1.0)
+}
+
 /// The places on the window's dialog stack, bottom first: the framework stacks the modal layers shown at them in this
 /// order, whichever appeared or was pressed last. The app's dialog, then the blocking library window, then a quit
-/// prompt or settings notice.
+/// prompt or settings notice, and the file browser any of them may have opened.
 pub(crate) const STACK_DIALOG: usize = 0;
 pub(crate) const STACK_LIBRARY: usize = 1;
 pub(crate) const STACK_PROMPT: usize = 2;
+pub(crate) const STACK_BROWSER: usize = 3;
 
 /// Test support: one pass of a dialog harness drawn as `draw_window` draws it while the quit prompt may cover the
 /// dialog. A new prompt's creation pass shows only the prompt and is run again (`shield_pass`); later passes draw the
@@ -548,7 +554,7 @@ fn shell(app: &mut LightcraftApp, host: &mut egui::Ui, blocked: bool) {
     let widest_id = id.with("widest");
     let widest = if settings { ctx.data(|d| d.get_temp::<f32>(widest_id)).unwrap_or(0.0).min(screen.width() * 0.9) } else { 0.0 };
     // (the body's width: the dialog's padding comes on top of it)
-    let room = screen.width() - 2.0 * DIALOG_SCREEN_MARGIN - DIALOG_PADDING;
+    let room = room_across(&ctx);
     let width = dialog_width(&dlg).min(room).max(widest).max(1.0);
     // As the old window did, the dialog starts at its width and grows to what its content needs, never to the
     // window's: a field that fills the width it is given fills the dialog's.

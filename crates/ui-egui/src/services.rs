@@ -180,6 +180,9 @@ pub struct Services {
     pub restore_library: Option<HostAction>,
     /// The system appearance for Appearance Mode ▸ Auto, ahead of egui's own report.
     pub system_theme: Option<SystemThemeFn>,
+    /// Ask the system to let the app use the photos in shared storage (a phone). The host opens the library
+    /// once it is allowed ([`crate::panels::library_problem::LibraryProblem::needs_access`]).
+    pub ask_for_files: Option<Box<dyn FnMut()>>,
     /// Keep the system from sleeping or throttling the app while a long job runs (macOS App Nap and idle sleep).
     pub keep_awake: Option<KeepAwakeFn>,
 }

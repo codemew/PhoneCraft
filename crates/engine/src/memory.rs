@@ -52,7 +52,7 @@ fn budget_for(total: Option<usize>) -> usize {
 /// RAM, held on Linux to the memory limit of the process's cgroup (a container, a Flatpak, a
 /// systemd scope with `MemoryMax`, a CI runner) when that is smaller.
 pub(crate) fn total_ram() -> Option<usize> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         lightcraft_sysmem::effective_total().map(|b| usize::try_from(b).unwrap_or(usize::MAX))
     }
@@ -66,7 +66,7 @@ pub(crate) fn total_ram() -> Option<usize> {
         let out = std::process::Command::new("/sbin/sysctl").args(["-n", "hw.physmem"]).output().ok()?;
         String::from_utf8_lossy(&out.stdout).trim().parse().ok()
     }
-    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "freebsd")))]
+    #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos", target_os = "freebsd")))]
     {
         None
     }
@@ -77,11 +77,11 @@ pub(crate) fn total_ram() -> Option<usize> {
 /// installed memory elsewhere ([`total_ram`]; macOS compresses and purges memory, so "free" says little there). `None`
 /// when it is not known: the caller then applies its own fallback bound.
 pub(crate) fn available_ram() -> Option<u64> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         lightcraft_sysmem::available()
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     {
         total_ram().map(|b| b as u64)
     }
@@ -90,9 +90,9 @@ pub(crate) fn available_ram() -> Option<u64> {
 /// A demand-driven sample for loupe look-ahead. Procfs and cgroup reads run off the UI thread.
 #[derive(Debug, Default)]
 pub struct NeighbourMemory {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     next: Option<web_time::Instant>,
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     sample: Option<std::sync::mpsc::Receiver<Option<u64>>>,
     available: Option<u64>,
 }
@@ -101,7 +101,7 @@ impl NeighbourMemory {
     /// At most one read every two seconds. The caller can wake for a pending sample or while
     /// speculative work is limited by pressure, even if the open photo hasn't changed.
     pub fn poll(&mut self) -> bool {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "android"))]
         {
             if let Some(rx) = &self.sample {
                 match rx.try_recv() {
@@ -127,7 +127,7 @@ impl NeighbourMemory {
             }
             self.sample.is_some()
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", target_os = "android")))]
         {
             false
         }
@@ -507,7 +507,7 @@ mod tests {
     /// Inside a container or a systemd scope with `MemoryMax`, the budget is sized from the limit,
     /// not the machine's RAM (#3072).
     #[test]
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     fn total_ram_honours_the_cgroup_limit() {
         let ram = total_ram().unwrap();
         let info = std::fs::read_to_string("/proc/meminfo").unwrap();

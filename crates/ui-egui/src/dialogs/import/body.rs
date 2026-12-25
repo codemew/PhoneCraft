@@ -363,8 +363,8 @@ fn body_inner(app: &mut LightcraftApp, ui: &mut egui::Ui, d: &mut ImportDialog) 
             let shown = if d.destination.trim().is_empty() { crate::i18n::tr("Library Originals").to_string() } else { d.destination.clone() };
             ui.label(egui::RichText::new(shown).color(Tokens::get(ui.ctx()).text_label));
             if app.services.pick_folder.is_some()
-                && button(ui, "importDest", crate::i18n::tr("Choose…"), false).clicked()
-                && let Some(f) = app.services.pick_folder.as_mut().and_then(|f| f())
+                && let clicked = button(ui, "importDest", crate::i18n::tr("Choose…"), false).clicked()
+                && let Some(f) = crate::pick::folder_here(app, ui.ctx(), "importDest", clicked)
             {
                 d.destination = f;
             }
@@ -381,12 +381,12 @@ fn body_inner(app: &mut LightcraftApp, ui: &mut egui::Ui, d: &mut ImportDialog) 
             let r = ui.label(egui::RichText::new(shown).color(if none { t.text_dim } else { t.text_label }));
             register(ui, "label:importBackup", r.rect);
             if app.services.pick_folder.is_some()
-                && button(ui, "importBackup", crate::i18n::tr("Choose…"), false)
+                && let clicked = button(ui, "importBackup", crate::i18n::tr("Choose…"), false)
                     .on_hover_text(crate::i18n::tr(
                         "Also copy each file to this folder (a backup drive or a network share), with the same folders and names as above",
                     ))
                     .clicked()
-                && let Some(f) = app.services.pick_folder.as_mut().and_then(|f| f())
+                && let Some(f) = crate::pick::folder_here(app, ui.ctx(), "importBackup", clicked)
             {
                 d.backup = f;
             }

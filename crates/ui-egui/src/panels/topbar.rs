@@ -51,7 +51,12 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
             let bar = Rect::from_min_max(pos2(full.left() - left as f32, full.top()), pos2(full.right() + 12.0, full.bottom()));
             // The field stops short of the filter icon and the seven icons on the right; centred,
             // it is twice the room between the window's centre and them.
-            let mut sw = 640.0f32.min(2.0 * (full.right() - 310.0 - bar.center().x)).max(190.0);
+            let room = 2.0 * (full.right() - 310.0 - bar.center().x);
+            if app.touch.is_some() && room < 190.0 {
+                narrow(app, ui, &t, full);
+                return;
+            }
+            let mut sw = 640.0f32.min(room).max(190.0);
             if !app.native_menu {
                 // leave room for the in-window menus left of the (centred) search field
                 let menus_right = full.left() + 140.0 + crate::menubar::bar_width(ui) + 24.0;
@@ -62,10 +67,10 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
             if app.integrated_titlebar {
                 window_handle(ui, bar);
             }
-            nav_buttons(app, ui, search_left);
+            nav_buttons(app, ui, search_left, true);
             search_field(app, ui, &t, sr);
             filter_button(app, ui, &t, sr);
-            let x = right_icons(app, ui, &t, full);
+            let x = right_icons(app, ui, &t, full, usize::MAX);
             appearance_button(app, ui, &t, full, x);
         });
     if let Some(slot) = slot {
@@ -73,8 +78,33 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
     }
 }
 
-/// Sidebar toggle, back/forward and, without a native menu bar, the in-window menus.
-fn nav_buttons(app: &mut LightcraftApp, ui: &mut egui::Ui, search_left: f32) {
+/// The bar on a phone's upright screen: the search field takes what the buttons leave instead of the middle, and of
+/// the icons on the right only as many as fit are drawn, Import and Export first. The others are menu commands too.
+fn narrow(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, full: Rect) {
+    // the least the search field gets, the filter button after it, and an icon's place
+    const SEARCH: f32 = 130.0;
+    const FILTER: f32 = 40.0;
+    const ICON: f32 = 40.0;
+    let left = nav_buttons(app, ui, full.left(), false) + 8.0;
+    let room = full.right() - left - SEARCH - FILTER;
+    let icons = (room / ICON).floor().clamp(2.0, 6.0) as usize;
+    let x = right_icons(app, ui, t, full, icons);
+    let first = if icons > 5 {
+        appearance_button(app, ui, t, full, x);
+        x - ICON
+    } else {
+        x
+    };
+    // (from the middle of the last icon to the right edge of the filter button)
+    let right = first + ICON / 2.0 - FILTER;
+    let sr = Rect::from_center_size(pos2((left + right) / 2.0, full.center().y), vec2((right - left).max(40.0), 28.0));
+    search_field(app, ui, t, sr);
+    filter_button(app, ui, t, sr);
+}
+
+/// Sidebar toggle, back/forward (`forward`: where there is room for it) and, without a native menu bar, the in-window
+/// menus. Returns where they end.
+fn nav_buttons(app: &mut LightcraftApp, ui: &mut egui::Ui, search_left: f32, forward: bool) -> f32 {
     ui.horizontal_centered(|ui| {
         let gap = craft::ui::runtime::env::Env::of(ui).tokens.space.gap;
         ui.spacing_mut().item_spacing.x = gap.inline;
@@ -88,14 +118,18 @@ fn nav_buttons(app: &mut LightcraftApp, ui: &mut egui::Ui, search_left: f32) {
         if icon_button(ui, "back", Icon::Back, vec2(30.0, 30.0), false, true, crate::i18n::tr("Back")).clicked() {
             let _ = app.run("view.back", json!({}));
         }
-        icon_button(ui, "forward", Icon::Forward, vec2(30.0, 30.0), false, false, crate::i18n::tr("Forward"));
+        if forward {
+            icon_button(ui, "forward", Icon::Forward, vec2(30.0, 30.0), false, false, crate::i18n::tr("Forward"));
+        }
         if !app.native_menu {
             // no native menu bar (web, Windows, Linux): menus in the top bar
             ui.add_space(gap.item);
             let room = search_left - ui.cursor().left() - 16.0;
             crate::menubar::show_in_window(app, ui, room);
         }
-    });
+        ui.min_rect().right()
+    })
+    .inner
 }
 
 /// The centred search field: the framework's search field (glyph, placeholder, clear part, focus ring).
@@ -211,8 +245,8 @@ fn split_key_hint(tip: &str) -> (&str, Option<&str>) {
     if label.is_empty() || hint.is_empty() { (tip, None) } else { (label, Some(hint)) }
 }
 
-/// The right-side action icons; returns the x where the next icon would go.
-fn right_icons(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, full: Rect) -> f32 {
+/// The right-side action icons, at most `most` of them (a warning always); returns the x where the next icon would go.
+fn right_icons(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, full: Rect, most: usize) -> f32 {
     // right icons
     let mut x = full.right() - 18.0;
     // saving is failing: a warning shows until a save succeeds (nothing is shown otherwise)
@@ -234,6 +268,17 @@ fn right_icons(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, full: Rec
     ] {
         let warn = id == "cloud" && unsaved.is_some();
         if id == "cloud" && !warn {
+            continue;
+        }
+        // where they don't all fit: how many of the others go first
+        let before = match id {
+            "cloud" | "share" => 0,
+            "import" => 1,
+            "bell" => 2,
+            "help" => 3,
+            _ => 4,
+        };
+        if before >= most {
             continue;
         }
         let r = Rect::from_center_size(pos2(x, full.center().y), vec2(28.0, 28.0));

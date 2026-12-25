@@ -1075,6 +1075,15 @@ fn ui_commands_2(app: &mut LightcraftApp, ctx: &egui::Context, id: &str, p: &Val
             app.toast(ctx, crate::i18n::tr(if app.ui.auto_advance { "Auto Advance On" } else { "Auto Advance Off" }));
             Ok(json!({"autoAdvance": app.ui.auto_advance}))
         }
+        "view.selectSeveral" => bool_param(id, p, "on").map(|on| {
+            let on = on.unwrap_or(!app.select_several);
+            if on != app.select_several {
+                app.select_several = on;
+                let said = if on { "Tap photos to select several" } else { "Selecting one photo at a time" };
+                app.toast(ctx, crate::i18n::tr(said));
+            }
+            json!({"on": on})
+        }),
         "view.back" => view_back_command(app, ctx),
         "view.slideshow" => {
             // the photos in view, full screen, with the playback settings (see panels::slideshow)
@@ -2675,6 +2684,8 @@ fn view_back_command(app: &mut LightcraftApp, ctx: &egui::Context) -> Result<Val
     } else if app.ui.right == RightPanel::Crop && app.ui.view == ViewMode::Detail {
         // Esc leaves the crop tool (the crop stays), as C does; the next Esc goes back
         panel(app, ctx, RightPanel::Crop, "Crop, Rotate, Geometry")?;
+    } else if app.select_several {
+        app.select_several = false;
     } else if app.ui.view == ViewMode::People && app.ui.person_page.is_some() {
         app.ui.person_page = None;
     } else if matches!(app.ui.view, ViewMode::Compare | ViewMode::Survey | ViewMode::Reference) {

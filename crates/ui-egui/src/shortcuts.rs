@@ -1114,7 +1114,7 @@ fn pressed_commands(
 
 /// Whether something that closes on Escape is open, or a drag or field focus that Escape ends first: Escape's
 /// command (Back, which also closes dialogs) waits until nothing is.
-fn popup_open(app: &LightcraftApp, ctx: &egui::Context) -> bool {
+pub(crate) fn popup_open(app: &LightcraftApp, ctx: &egui::Context) -> bool {
     // Esc that just took a text field's focus away (it gives back the field's text) does nothing else
     let popup_open = menu_open(ctx) || app.text_focus;
     // a drag in progress: Esc gives it up (`LightcraftApp::end_drags`) and does nothing else, even when no
@@ -1125,7 +1125,7 @@ fn popup_open(app: &LightcraftApp, ctx: &egui::Context) -> bool {
 
 /// Whether a popup (a menu, a date picker's calendar) is open: it closes on Esc itself
 /// (the in-window menu bar's menus are the framework's, not egui popups).
-fn menu_open(ctx: &egui::Context) -> bool {
+pub(crate) fn menu_open(ctx: &egui::Context) -> bool {
     egui::Popup::is_any_open(ctx)
         || craft::ui::menu::bar::is_open(ctx)
         || craft::ui::runtime::overlay::any_open(ctx, craft::ui::runtime::overlay::OpenFilter::Keys)

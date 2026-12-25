@@ -48,7 +48,7 @@ use crop::{crop_overlay_centre, dim_outside_box, flipped_corners, outside_crop_m
 use filmstrip::film_label;
 #[cfg(test)]
 pub(crate) use filmstrip::film_spoken;
-pub(crate) use filmstrip::filmstrip;
+pub(crate) use filmstrip::{film_room, filmstrip};
 use filmstrip::navigator;
 pub use geometry::CanvasMap;
 #[cfg(test)]
@@ -199,8 +199,8 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
     let full = ui.max_rect();
     let fullscreen = app.ui.fullscreen;
-    let show_film = app.ui.filmstrip && !fullscreen;
-    let film_h = if show_film { crate::state::film_height(app.ui.film_height, full.height()) } else { 0.0 };
+    let film_h = if fullscreen { 0.0 } else { film_room(app, full.height()) };
+    let show_film = film_h > 0.0;
     let canvas = Rect::from_min_max(full.min, pos2(full.right(), full.bottom() - film_h));
     app.canvas_rect = Some(canvas);
     if show_film {
@@ -234,6 +234,11 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
     // tool's overlays need the frame's own geometry.
     let display_aspect = visible_texture_aspect.filter(|a| !crop_tool && (a / aspect - 1.0).abs() > 0.02).unwrap_or(aspect);
     let resp = ui.interact(canvas, egui::Id::unique("loupe"), Sense::click_and_drag());
+    if app.ui.tool.is_empty() && !crop_tool {
+        crate::touch::canvas(ui, canvas);
+    } else {
+        crate::touch::paint(ui, canvas);
+    }
     announce_photo(app, &resp, &photo);
     let mut target_rect = fit_rect(main_area, display_aspect, app.ui.zoom, native, ppp, app.ui.pan);
     let mut img_rect = animated_rect(ui.ctx(), &mut app.ui.zoom_anim, target_rect);
@@ -1981,7 +1986,25 @@ fn general_interaction(
         return;
     }
     click_zoom_and_pan(app, resp, img, canvas);
+    if app.touch.is_some() && !zoomed(img, canvas) {
+        swipe(app, resp);
+    }
     let _ = (native, aspect);
+}
+
+/// A finger moving sideways over a photo shown whole goes to the next photo or back to the one before.
+fn swipe(app: &mut LightcraftApp, resp: &egui::Response) {
+    const FAR: f32 = 48.0;
+    let id = egui::Id::unique("loupe-swipe");
+    if let Some(way) = resp.total_drag_delta() {
+        resp.ctx.data_mut(|d| d.insert_temp(id, way));
+    } else if resp.drag_stopped()
+        && let Some(way) = resp.ctx.data_mut(|d| d.remove_temp::<egui::Vec2>(id))
+        && way.x.abs() > FAR
+        && way.x.abs() > 2.0 * way.y.abs()
+    {
+        let _ = app.run(if way.x < 0.0 { "library.next" } else { "library.previous" }, json!({}));
+    }
 }
 
 /// The photo `img` reaches past its pane `canvas`: a drag pans it.

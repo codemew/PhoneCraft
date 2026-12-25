@@ -761,6 +761,7 @@ impl LightcraftApp {
             if notice_blocks {
                 panels::notices::hide_background_pointer(&ctx);
             }
+            crate::file_browser::show(self, &ctx);
             crate::library_open::show(self, &ctx);
             panels::toast(self, &ctx);
             drop_overlay::show(self, &ctx);
@@ -795,6 +796,7 @@ impl LightcraftApp {
         if notice_blocks {
             panels::notices::hide_background_pointer(&ctx);
         }
+        crate::file_browser::show(self, &ctx);
         export_task::poll(self, &ctx);
         slideshow_export::poll(self, &ctx);
         panels::activity::show(self, &ctx);

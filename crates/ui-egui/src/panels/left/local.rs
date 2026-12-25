@@ -682,6 +682,17 @@ fn apply_row_events(
     hidden: &[(String, String)],
 ) -> Option<(String, MenuAt)> {
     let mut request = None;
+    let browse_clicked = out.events.iter().any(|e| matches!(e, SideEvent::Activate(key) if key == BROWSE));
+    if let Some(path) = crate::pick::folder_here(app, ui.ctx(), "local:browse", browse_clicked) {
+        match app.run("library.browse", json!({"path": path})) {
+            // the picked folder stays in Local (and comes back if it was hidden)
+            Ok(r) => {
+                let dir = r["path"].as_str().unwrap_or(&path).to_string();
+                let _ = app.run("local.addRoot", json!({"path": dir}));
+            }
+            Err(e) => app.toast(ui.ctx(), e),
+        }
+    }
     for event in &out.events {
         match event {
             SideEvent::Open { key, open } => {
@@ -694,19 +705,8 @@ fn apply_row_events(
                     }
                 }
             }
-            SideEvent::Activate(key) if key == BROWSE => {
-                let picked = app.services.pick_folder.as_mut().and_then(|f| f());
-                if let Some(path) = picked {
-                    match app.run("library.browse", json!({"path": path})) {
-                        // the picked folder stays in Local (and comes back if it was hidden)
-                        Ok(r) => {
-                            let dir = r["path"].as_str().unwrap_or(&path).to_string();
-                            let _ = app.run("local.addRoot", json!({"path": dir}));
-                        }
-                        Err(e) => app.toast(ui.ctx(), e),
-                    }
-                }
-            }
+            // (answered below)
+            SideEvent::Activate(key) if key == BROWSE => {}
             SideEvent::Activate(key) if key == RESTORE => {
                 if let [(_, only)] = hidden {
                     let _ = app.run("local.restoreHidden", json!({"path": only}));

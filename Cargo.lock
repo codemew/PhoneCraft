@@ -5749,6 +5749,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "lightcraft-android"
+version = "0.24.0"
+dependencies = [
+ "eframe",
+ "egui",
+ "jni",
+ "lightcraft-codecs",
+ "lightcraft-engine",
+ "lightcraft-raster",
+ "lightcraft-ui-egui",
+ "log",
+ "serde_json",
+ "winit",
+]
+
+[[package]]
 name = "lightcraft-catalog"
 version = "0.24.0"
 dependencies = [
