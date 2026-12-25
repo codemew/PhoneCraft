@@ -48,8 +48,8 @@ use crop::{crop_overlay_centre, dim_outside_box, flipped_corners, outside_crop_m
 use filmstrip::film_label;
 #[cfg(test)]
 pub(crate) use filmstrip::film_spoken;
-pub(crate) use filmstrip::{film_room, filmstrip};
 use filmstrip::navigator;
+pub(crate) use filmstrip::{film_room, filmstrip};
 pub use geometry::CanvasMap;
 #[cfg(test)]
 pub(crate) use geometry::focus_box;

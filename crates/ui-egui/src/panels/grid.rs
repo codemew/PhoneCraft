@@ -1884,7 +1884,9 @@ fn context_menu_open_and_edit(app: &mut LightcraftApp, ui: &mut egui::Ui, id: Ph
     }
     // (without a keyboard there is no Command-click)
     if (app.touch.is_some() || app.select_several)
-        && Row::new(crate::i18n::tr(if app.select_several { "Stop Selecting" } else { "Select Several" })).named("button:contextSelectSeveral").show(ui)
+        && Row::new(crate::i18n::tr(if app.select_several { "Stop Selecting" } else { "Select Several" }))
+            .named("button:contextSelectSeveral")
+            .show(ui)
     {
         let _ = app.run("view.selectSeveral", json!({}));
     }
