@@ -240,6 +240,22 @@ pub fn is_closed(android: &AndroidApp) -> bool {
         .unwrap_or(false)
 }
 
+/// Keep the screen from going dark, or let it again.
+///
+/// Not with `AndroidApp::set_window_flags`: that waits until android-activity is done with the current event, and
+/// the interface runs inside one, so the app would wait for itself.
+pub fn keep_screen_on(android: &AndroidApp, on: bool) {
+    let app = android.clone();
+    android.run_on_java_main_thread(Box::new(move || {
+        with_activity(&app, "keep the screen on", |env, activity| {
+            const FLAG_KEEP_SCREEN_ON: i32 = 0x80;
+            let window = env.call_method(activity, jni_str!("getWindow"), jni_sig!("()Landroid/view/Window;"), &[])?.l()?;
+            let change = if on { jni_str!("addFlags") } else { jni_str!("clearFlags") };
+            env.call_method(&window, change, jni_sig!("(I)V"), &[JValue::Int(FLAG_KEEP_SCREEN_ON)])?.v()
+        });
+    }));
+}
+
 /// End this process as Android itself ends an app it no longer needs.
 pub fn end_process() {
     call("end the process", |env| {

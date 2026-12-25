@@ -379,7 +379,7 @@ struct DirLock {
 #[cfg(not(target_arch = "wasm32"))]
 impl Drop for DirLock {
     fn drop(&mut self) {
-        let _ = self.file.unlock();
+        let _ = lightcraft_catalog::lock::unlock(&self.file);
     }
 }
 
@@ -397,7 +397,7 @@ impl DirLock {
             .truncate(false)
             .open(&path)
             .map_err(|e| format!("could not create {}: {e}", path.display()))?;
-        match file.try_lock() {
+        match lightcraft_catalog::lock::try_lock(&file) {
             Ok(()) => Ok(DirLock { file }),
             Err(std::fs::TryLockError::WouldBlock) => Err("the lens database is already downloading (in another LightCraft window)".into()),
             Err(std::fs::TryLockError::Error(e)) => Err(format!("could not lock {}: {e}", path.display())),

@@ -108,6 +108,24 @@ fn lock_token() -> String {
     format!("{:016x}", h.finish())
 }
 
+/// [`File::try_lock`], which the standard library doesn't have for Android although its kernel locks files in an
+/// app's own folder. (Shared storage there refuses every lock.)
+pub fn try_lock(file: &File) -> Result<(), TryLockError> {
+    #[cfg(target_os = "android")]
+    return rustix::fs::flock(file, rustix::fs::FlockOperation::NonBlockingLockExclusive)
+        .map_err(|e| if e == rustix::io::Errno::WOULDBLOCK { TryLockError::WouldBlock } else { TryLockError::Error(e.into()) });
+    #[cfg(not(target_os = "android"))]
+    file.try_lock()
+}
+
+/// [`File::unlock`], with [`try_lock`]'s Android.
+pub fn unlock(file: &File) -> io::Result<()> {
+    #[cfg(target_os = "android")]
+    return Ok(rustix::fs::flock(file, rustix::fs::FlockOperation::Unlock)?);
+    #[cfg(not(target_os = "android"))]
+    file.unlock()
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum LockError {
     /// Another process has the library open.
@@ -147,7 +165,7 @@ impl LibraryLock {
             Ok((f, _)) => f,
             Err(e) => return Ok(unlocked(e)),
         };
-        match file.try_lock() {
+        match try_lock(&file) {
             Ok(()) => {}
             Err(TryLockError::WouldBlock) => {
                 let owner = crate::safe_file::read_regular(dir.join(OWNER), 64 << 10).ok().and_then(|b| serde_json::from_slice::<LockOwner>(&b).ok());
@@ -241,7 +259,7 @@ impl Drop for LibraryLock {
         if self.held {
             self.remove_own_note();
             if let Some(f) = &self.file
-                && let Err(e) = f.unlock()
+                && let Err(e) = unlock(f)
             {
                 log::warn!("library {}: can't release {LOCK}: {e}", self.dir.display());
             }

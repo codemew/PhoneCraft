@@ -211,9 +211,7 @@ fn services(android: &AndroidApp) -> Services {
         keep_awake: Some(Box::new({
             let android = android.clone();
             move |why: Option<&str>| {
-                use winit::platform::android::activity::WindowManagerFlags as Flags;
-                let (add, remove) = if why.is_some() { (Flags::KEEP_SCREEN_ON, Flags::empty()) } else { (Flags::empty(), Flags::KEEP_SCREEN_ON) };
-                android.set_window_flags(add, remove);
+                java::keep_screen_on(&android, why.is_some());
                 true
             }
         })),

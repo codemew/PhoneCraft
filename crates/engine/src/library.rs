@@ -2222,8 +2222,10 @@ impl Session {
 /// file system can't lock `catalog.lock` (some network shares), or a link or a folder is at that
 /// name (issue #2552). It opens anyway, as documented — refusing would lock the user out — but the
 /// user must learn that a second program could open it, and in the second case what to remove.
+/// On Android no shared storage can lock a file, and no second program is there to open it: the system runs one copy
+/// of an app.
 fn unlocked_warning(lock: Option<&LibraryLock>) -> Option<String> {
-    lock.filter(|l| !l.held()).map(|l| {
+    lock.filter(|l| !l.held() && (l.refused_entry() || !cfg!(target_os = "android"))).map(|l| {
         if l.refused_entry() {
             return "This library is open without protection against a second program: its catalog.lock is a link, a folder \
                     or something else that isn't a regular file, so LightCraft won't lock it. Remove it and open the library \
