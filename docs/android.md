@@ -96,8 +96,10 @@ lightcraft-cli snapshot --demo --touch --size 416x657 --scale 3 -o folded.png
   Android gives apps a folder for it.
 - Edits are written to the library's log as they are made, and settings every second: Android can end an app in the
   background without telling it.
-- An export or a merge runs while the app is on screen, and keeps the screen on. Android pauses it in the background.
-- Not there: a second window, drag and drop from other apps, editing in an external app, adding exports to Apple
+- An export or a merge runs while the app is on screen, and keeps the screen on. In the background Android may
+  pause it, or end the app with it.
+- The second window opens as a floating panel inside the app.
+- Not there: drag and drop from other apps, editing in an external app, adding exports to Apple
   Photos, camera tethering, display profiles, choosing face models or saving slideshow and print templates to a file,
   the control server (`--control`), and automatic updates (install a newer APK over the old one).
 
