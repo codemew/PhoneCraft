@@ -61,7 +61,7 @@ fn buttons(events: &[Event]) -> Vec<(PointerButton, bool)> {
 }
 
 fn scrolled(events: &[Event]) -> Vec2 {
-    events.iter().map(|e| if let Event::MouseWheel { delta, .. } = e { *delta } else { Vec2::ZERO }).sum()
+    events.iter().fold(Vec2::ZERO, |all, e| if let Event::MouseWheel { delta, .. } = e { all + *delta } else { all })
 }
 
 const AT: Pos2 = egui::pos2(200.0, 300.0);
@@ -289,7 +289,7 @@ fn select_several_adds_photos_with_one_tap_each() {
         let at = shows(&h, &format!("thumb:{id}")).center();
         tap(&mut h, at);
     }
-    let selected: Vec<u64> = h.app.session.selection.iter().map(|id| id.0).collect();
+    let selected: Vec<u64> = h.app.session.selection.ids.iter().map(|id| id.0).collect();
     assert_eq!(selected.len(), 2, "{selected:?}");
 }
 
