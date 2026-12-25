@@ -477,7 +477,7 @@ pub fn dialog_body(ui: &mut egui::Ui, t: &crate::theme::Tokens, opts: &mut Repor
     watch_gpu(ui.ctx(), rows);
     let shown = rows_now(rows);
     let rows = &*shown;
-    ui.set_min_width(520.0);
+    crate::dialogs::at_least_wide(ui, 520.0);
     ui.label(
         egui::RichText::new(tr(
             "LightCraft uploads nothing itself. Create Report saves a report file to attach, and opens a new GitHub issue in your browser filled in with what is shown below: check it there before you submit it.",

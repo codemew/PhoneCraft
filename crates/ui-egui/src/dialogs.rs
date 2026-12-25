@@ -322,6 +322,11 @@ pub(crate) fn room_across(ctx: &egui::Context) -> f32 {
     (ctx.content_rect().width() - 2.0 * DIALOG_SCREEN_MARGIN - DIALOG_PADDING).max(1.0)
 }
 
+/// Make a dialog's body `width` wide, or as wide as this window has room for: on a folded phone that is less.
+pub(crate) fn at_least_wide(ui: &mut egui::Ui, width: f32) {
+    ui.set_min_width(width.min(room_across(ui.ctx())));
+}
+
 /// The share of the window a dialog may take: all but its margins, where the framework's own is four fifths.
 pub(crate) fn window_share(screen: egui::Rect) -> craft::ui::contract::overlay::ViewportShare {
     craft::ui::contract::overlay::ViewportShare::new(

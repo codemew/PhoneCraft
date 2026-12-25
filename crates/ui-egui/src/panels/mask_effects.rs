@@ -768,7 +768,7 @@ pub fn manage_body(
 ) {
     let t = Tokens::get(ui.ctx());
     let gap = craft::ui::runtime::env::Env::of(ui).tokens.space.gap;
-    ui.set_min_width(500.0);
+    crate::dialogs::at_least_wide(ui, 500.0);
     // effects that went away (deleted, renamed) leave the selection
     selected.retain(|n| app.session.mask_effects.iter().any(|e| &e.name == n));
     ui.horizontal(|ui| {

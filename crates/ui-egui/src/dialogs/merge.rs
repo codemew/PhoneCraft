@@ -518,14 +518,20 @@ fn preview_input(app: &mut LightcraftApp, ui: &egui::Ui, clicked: bool, resp: &e
     }
 }
 
-/// The dialog body (options on the left, preview on the right).
+/// The preview's size, and the width of the options beside it.
+const PREVIEW: egui::Vec2 = egui::vec2(520.0, 360.0);
+const OPTIONS_WIDTH: f32 = 220.0;
+
+/// The dialog body: the preview with the options beside it, or below it on a folded phone.
 pub fn body(app: &mut LightcraftApp, ui: &mut egui::Ui, opts: &mut MergeDialog) {
     let t = crate::theme::Tokens::get(ui.ctx());
-    ui.horizontal_top(|ui| {
+    let gap = craft::ui::runtime::env::Env::of(ui).tokens.space.gap.section;
+    let room = super::room_across(ui.ctx());
+    let content = |ui: &mut egui::Ui| {
         // preview
         ui.vertical(|ui| {
-            ui.set_width(520.0);
-            let box_size = egui::vec2(520.0, 360.0);
+            let box_size = PREVIEW * (room / PREVIEW.x).min(1.0);
+            ui.set_width(box_size.x);
             let (rect, _) = ui.allocate_exact_size(box_size, egui::Sense::hover());
             ui.painter().rect_filled(rect, 4.0, t.canvas);
             // The preview is app-painted; the framework senses it (click to zoom, drag to pan, its accessible node), no Tab stop.
@@ -569,7 +575,10 @@ pub fn body(app: &mut LightcraftApp, ui: &mut egui::Ui, opts: &mut MergeDialog) 
                 }
             }
             if let Some(e) = &app.merge.error {
-                ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, e, crate::theme::Tokens::role(ui, TypeRole::Body), t.text);
+                let mut job = egui::text::LayoutJob::simple(e.clone(), crate::theme::Tokens::role(ui, TypeRole::Body), t.text, rect.width() - 16.0);
+                job.halign = egui::Align::Center;
+                let text = ui.painter().layout_job(job);
+                ui.painter().galley(rect.center() - egui::vec2(0.0, text.size().y / 2.0), text, t.text);
             }
             // A previous preview may stay visible while the options change. Only describe
             // inclusions once this preview is current and its replacement has finished.
@@ -597,13 +606,18 @@ pub fn body(app: &mut LightcraftApp, ui: &mut egui::Ui, opts: &mut MergeDialog) 
                 }
             }
         });
-        ui.add_space(craft::ui::runtime::env::Env::of(ui).tokens.space.gap.section);
+        ui.add_space(gap);
         // Options edit only the dialog draft. Preview invalidation and final merge remain in poll/start_final.
         ui.vertical(|ui| {
-            ui.set_width(220.0);
+            ui.set_width(OPTIONS_WIDTH);
             options(ui, opts, app.merge.ids.len());
         });
-    });
+    };
+    if room >= PREVIEW.x + gap + OPTIONS_WIDTH {
+        ui.horizontal_top(content);
+    } else {
+        ui.vertical(content);
+    }
 }
 
 /// What the dialog says when JPEG (or other display-encoded) brackets are merged without undoing the camera's tone

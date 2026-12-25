@@ -630,6 +630,8 @@ fn window(ctx: &egui::Context, id: &str, title: &str, text: &str, buttons: &[(&s
     // The prompt is the top of the dialog stack (`STACK_PROMPT`), above a dialog or library window under it, however
     // the layers appeared.
     let dialog = egui::Id::unique(id);
+    let width = crate::dialogs::room_across(ctx).min(420.0);
+    let share = crate::dialogs::window_share(ctx.content_rect());
     crate::dialogs::host_ui(ctx, egui::Id::unique((id, "host")), |ui| {
         craft::ui::runtime::overlay::stack_place(ui, crate::dialogs::STACK_PROMPT, dialog, dialog, |ui| {
             let output = Dialog::new(crate::i18n::tr(title).to_owned())
@@ -637,6 +639,7 @@ fn window(ctx: &egui::Context, id: &str, title: &str, text: &str, buttons: &[(&s
                 .opened(Bind::given(true))
                 .closable(false)
                 .backdrop(Backdrop::Scrim)
+                .overlay(|overlay| overlay.fit(craft::ui::contract::overlay::OverlayFit::ContentCapped(share)))
                 .footer(|ui, _| {
                     let (clicked, shown) = crate::dialogs::footer_button_responses(ui, id, &specs);
                     if clicked.is_some() {
@@ -654,7 +657,7 @@ fn window(ctx: &egui::Context, id: &str, title: &str, text: &str, buttons: &[(&s
                         shown_layer.set(Some(ui.layer_id()));
                     }
                     // a fixed width: a wrapped label in an auto-sized, centred window would move it every frame
-                    ui.set_width(420.0);
+                    ui.set_width(width);
                     ui.spacing_mut().item_spacing.y = craft::ui::runtime::env::Env::of(ui).tokens.space.gap.item;
                     ui.add(egui::Label::new(RichText::new(text).color(t.text_label)).wrap());
                 })

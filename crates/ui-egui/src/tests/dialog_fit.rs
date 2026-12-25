@@ -271,3 +271,66 @@ fn about_opens_again_after_ok_closed_it() {
         assert_eq!(h.app.session.active(), Some(photo), "grid clicks work after OK");
     }
 }
+
+/// Texts of the last frame that run out of the side of `within`, where they are cut off.
+fn cut_off(h: &Headless, within: egui::Rect) -> Vec<String> {
+    fn walk(shape: &egui::epaint::Shape, clip: egui::Rect, within: egui::Rect, out: &mut Vec<String>) {
+        match shape {
+            egui::epaint::Shape::Vec(shapes) => shapes.iter().for_each(|shape| walk(shape, clip, within, out)),
+            egui::epaint::Shape::PaintChunk(chunk) => chunk.iter().for_each(|c| walk(&c.shape, c.clip_rect.intersect(clip), within, out)),
+            egui::epaint::Shape::Text(text) if within.expand(1.0).contains_rect(clip) => {
+                let ink = text.visual_bounding_rect();
+                let seen = clip.expand(1.0).x_range();
+                if ink.is_positive() && !(seen.contains(ink.left()) && seen.contains(ink.right())) {
+                    out.push(format!("{:?} {ink} in {clip}", text.galley.text()));
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    h.view.shapes.iter().for_each(|s| walk(&s.shape, s.clip_rect, within, &mut out));
+    out
+}
+
+// Scenario: on a folded phone every one of these dialogs is as wide as the screen has room for, and cuts no text off
+#[test]
+fn dialogs_with_a_width_of_their_own_fit_a_folded_phone() {
+    use crate::state::Dialog;
+    type Open = fn(&mut LightcraftApp);
+    let dialogs: [(&str, Open); 4] = [
+        ("Shortcuts", |app| app.ui.dialog = Some(Dialog::Shortcuts)),
+        ("Manage Effects", crate::panels::mask_effects::open_manage),
+        ("Report a Bug", |app| drop(crate::bug_report::command(app, &json!({})).unwrap())),
+        ("Merge", |app| {
+            app.session.execute("library.selectAll", &json!({})).unwrap();
+            drop(crate::dialogs::merge::open(app, "merge.hdr").unwrap());
+        }),
+    ];
+    for (what, open) in dialogs {
+        let mut h = demo([416.0, 657.0]);
+        open(&mut h.app);
+        for _ in 0..12 {
+            h.step();
+        }
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, h.size);
+        let body = rect(&h, "dialog:body");
+        assert!(screen.contains_rect(body), "{what}: {body} on {screen}");
+        assert_eq!(cut_off(&h, body), Vec::<String>::new(), "{what}");
+    }
+}
+
+#[test]
+fn a_notice_is_read_in_full_on_a_folded_phone() {
+    let mut h = demo([416.0, 657.0]);
+    let text = "The drive with this library's previews is almost full, and this is the rest of what there is to say about it.";
+    h.app.disk_notice = Some((h.app.session.library_generation(), text.into()));
+    h.app.notices.push(crate::panels::notices::Notice::new(crate::panels::notices::DRIVE_ALMOST_FULL, text));
+    for _ in 0..12 {
+        h.step();
+    }
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, h.size);
+    assert!(h.painted_text().iter().any(|t| t == text), "the notice is up");
+    let cut: Vec<String> = cut_off(&h, screen).into_iter().filter(|t| t.contains("almost full")).collect();
+    assert_eq!(cut, Vec::<String>::new());
+}
