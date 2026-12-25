@@ -1,5 +1,6 @@
 # The Android app: builds the APK, signs it and creates or updates the draft GitHub Release
-# "PhoneCraft for Android v<version>". See docs/android.md, "Releases".
+# "PhoneCraft for Android v<version>", which it publishes only when a run is started with `publish`. See
+# docs/android.md, "Releases".
 name: Android release
 
 on:
@@ -19,6 +20,10 @@ on:
         default: ""
       dry-run:
         description: "Only build the app: nothing signed or released"
+        type: boolean
+        default: false
+      publish:
+        description: "Publish immediately: everyone can download it (off: a draft to try first)"
         type: boolean
         default: false
 
@@ -83,12 +88,17 @@ jobs:
         id: plan
         env:
           DRY_RUN: ${{ github.event_name == 'pull_request' || inputs.dry-run }}
+          PUBLISH: ${{ inputs.publish }}
           HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE != '' }}
           HAS_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
           TAG: android-v${{ steps.version.outputs.version }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          if [ "$DRY_RUN" = true ] && [ "$PUBLISH" = true ]; then
+            echo "::error::A dry run releases nothing: tick either dry-run or publish, not both"
+            exit 1
+          fi
           missing=()
           if [ "$HAS_KEYSTORE" != true ]; then missing+=(ANDROID_KEYSTORE); fi
           if [ "$HAS_PASSWORD" != true ]; then missing+=(ANDROID_KEYSTORE_PASSWORD); fi
@@ -241,3 +251,18 @@ jobs:
           tag-prefix: android-v
           prerelease: ${{ needs.version.outputs.prerelease }}
           github-token: ${{ github.token }}
+      # Last, when the signed app and its checksum are in the draft: if this fails, the draft is there to publish by hand.
+      - name: Publish the release
+        if: inputs.publish
+        env:
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+          TAG: android-v${{ needs.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release edit "$TAG" --draft=false --prerelease="$PRERELEASE"
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != false ]; then
+            echo "::error::$TAG is still a draft: publish it in Releases"
+            exit 1
+          fi
+          echo "Published: $(gh release view "$TAG" --json url --jq .url)" >>"$GITHUB_STEP_SUMMARY"

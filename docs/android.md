@@ -69,6 +69,10 @@ To release:
    repository that also releases the desktop app, untick **Set as the latest release**: the AppImage updater follows
    the latest one.
 
+To skip the draft, tick **publish** when starting the workflow: the release is public as soon as the app is built and
+signed. Use it for a version you have already tried on a phone, because a published version can't be built again and
+phones may have installed it by the time you find a fault. A pushed tag always makes a draft.
+
 A run replaces the draft of the same version, and refuses a version that is published. **dry-run** builds without a key
 and releases nothing; so does a pull request that changes the packaging. The unsigned app is then in the run's
 artifacts. The key is given only to the job that signs, not to the one that compiles the dependencies.
