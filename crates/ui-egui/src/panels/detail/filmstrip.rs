@@ -36,6 +36,7 @@ pub(super) fn navigator(app: &mut LightcraftApp, ui: &mut egui::Ui, (canvas, are
     register(ui, "canvas:navigator", frame);
     let resp = ui.interact(frame.expand(5.0), egui::Id::unique("navigator"), Sense::click_and_drag());
     crate::widgets::announce(&resp, crate::i18n::tr("Navigator"));
+    crate::touch::canvas(ui, frame);
     if (resp.clicked() || resp.dragged())
         && let Some(q) = resp.interact_pointer_pos()
     {
@@ -63,6 +64,15 @@ pub(super) fn film_label(name: &str) -> String {
     if name.chars().nth(14).is_some() { format!("{}…", name.chars().take(13).collect::<String>()) } else { name.to_string() }
 }
 
+/// Less height than this under a finger, and the photo gets all of it: a phone's upright screen with a panel open
+/// under the photo. The strip is back when the panel is closed.
+const SHORT_VIEW: f32 = 400.0;
+
+/// The height the filmstrip takes of a view `view_h` points tall: 0 when it is off.
+pub(crate) fn film_room(app: &LightcraftApp, view_h: f32) -> f32 {
+    if !app.ui.filmstrip || (app.touch.is_some() && view_h < SHORT_VIEW) { 0.0 } else { crate::state::film_height(app.ui.film_height, view_h) }
+}
+
 /// Draw the horizontal filmstrip in `r`: selectable thumbnail cells with names and format when
 /// film names are on (else only under the pointer or with the keyboard focus), badges when film
 /// badges are on, and stack counts, following the active photo and scrolling sideways with the
@@ -80,6 +90,7 @@ pub(crate) fn filmstrip(app: &mut LightcraftApp, ui: &mut egui::Ui, r: Rect, vie
     let edge = Rect::from_min_size(r.min, vec2(r.width(), 6.0));
     let grip = ui.interact(edge, egui::Id::unique("filmstripResize"), Sense::click_and_drag());
     register(ui, "filmstripResize", edge);
+    crate::touch::canvas(ui, edge);
     let tallest = crate::state::film_height(crate::state::FILM_HEIGHT_MAX, view_h);
     describe_height_grip(ui, &grip, r.height(), tallest);
     // only the primary button resizes, as only it drags a photo from the strip
@@ -138,6 +149,7 @@ pub(crate) fn filmstrip(app: &mut LightcraftApp, ui: &mut egui::Ui, r: Rect, vie
         != crate::panels::grid::Follow::Stay;
     // a wheel notch scrolls a third of its width; see `grid::wheel_step`
     register(ui, "filmstrip", child.max_rect());
+    crate::touch::strip(ui, child.max_rect());
     let wheel = crate::panels::grid::wheel_step(&child, egui::Id::unique("film-wheel"), child.max_rect(), child.max_rect().width(), true);
     let mut area = egui::ScrollArea::horizontal().id_salt("filmstrip").auto_shrink([false, false]).scroll_source(crate::panels::grid::WHEEL_OFF);
     // a new height resizes every cell, so the same offset would show other photos: keep the active photo where it

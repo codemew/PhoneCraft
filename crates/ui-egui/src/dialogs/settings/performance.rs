@@ -302,8 +302,8 @@ fn smart_previews(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens) {
     ui.horizontal(|ui| {
         ui.add_space(LABEL_W);
         if app.services.pick_folder.is_some()
-            && super::controls::button(ui, "settingsSmartChoose", "Choose Folder…", true)
-            && let Some(dir) = app.services.pick_folder.as_mut().and_then(|f| f())
+            && let clicked = super::controls::button(ui, "settingsSmartChoose", "Choose Folder…", true)
+            && let Some(dir) = crate::pick::folder_here(app, ui.ctx(), "settingsSmartChoose", clicked)
         {
             result = Some(app.run("library.smartPreviewsLocation", json!({"path": dir, "existing": existing})));
         }

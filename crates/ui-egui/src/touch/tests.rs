@@ -1,0 +1,369 @@
+use super::*;
+use crate::Services;
+use crate::headless::Headless;
+use crate::state::ViewMode;
+use std::cell::Cell;
+use std::rc::Rc;
+
+const DEVICE: egui::TouchDeviceId = egui::TouchDeviceId(1);
+
+fn touch(finger: u64, phase: TouchPhase, pos: Pos2) -> Event {
+    Event::Touch { device_id: DEVICE, id: egui::TouchId(finger), phase, pos, force: None }
+}
+
+/// One screen and its [`Gestures`], a frame of 1/60 s at a time.
+struct Screen {
+    ctx: Context,
+    gestures: Gestures,
+    now: f64,
+    surface: Option<Surface>,
+    menu_open: bool,
+}
+
+impl Screen {
+    fn new(surface: Option<Surface>) -> Screen {
+        Screen { ctx: Context::default(), gestures: Gestures::default(), now: 1.0, surface, menu_open: false }
+    }
+
+    fn frame(&mut self, events: Vec<Event>) -> Vec<Event> {
+        self.now += 1.0 / 60.0;
+        let mut raw = RawInput { time: Some(self.now), events, ..Default::default() };
+        let surface = self.surface;
+        self.gestures.translate(&self.ctx, &mut raw, self.menu_open, |_| surface);
+        raw.events.retain(|e| !matches!(e, Event::Touch { .. }));
+        raw.events
+    }
+
+    /// Frames without a finger moving, for `secs`.
+    fn rest(&mut self, secs: f64) -> Vec<Event> {
+        let until = self.now + secs;
+        let mut seen = Vec::new();
+        while self.now < until {
+            seen.extend(self.frame(vec![]));
+        }
+        seen
+    }
+
+    /// One finger put down at `from`, moved to `to` over 10 frames and lifted.
+    fn swipe(&mut self, from: Pos2, to: Pos2) -> Vec<Event> {
+        let mut seen = self.frame(vec![touch(0, TouchPhase::Start, from)]);
+        for i in 1..=10 {
+            seen.extend(self.frame(vec![touch(0, TouchPhase::Move, from.lerp(to, i as f32 / 10.0))]));
+        }
+        seen.extend(self.frame(vec![touch(0, TouchPhase::End, to)]));
+        seen
+    }
+}
+
+/// The presses (`true`) and releases among `events`.
+fn buttons(events: &[Event]) -> Vec<(PointerButton, bool)> {
+    events.iter().filter_map(|e| if let Event::PointerButton { button, pressed, .. } = e { Some((*button, *pressed)) } else { None }).collect()
+}
+
+fn scrolled(events: &[Event]) -> Vec2 {
+    events.iter().map(|e| if let Event::MouseWheel { delta, .. } = e { *delta } else { Vec2::ZERO }).sum()
+}
+
+const AT: Pos2 = egui::pos2(200.0, 300.0);
+use PointerButton::{Primary, Secondary};
+
+/// The toolkit presses the button as the finger lands; here it waits for what the finger does, and
+/// the press and the release come in frames of their own.
+#[test]
+fn a_tap_is_a_click_when_the_finger_lifts() {
+    let mut s = Screen::new(None);
+    let emulated = Event::PointerButton { pos: AT, button: Primary, pressed: true, modifiers: Modifiers::NONE };
+    let landed = s.frame(vec![touch(0, TouchPhase::Start, AT), emulated]);
+    assert_eq!(buttons(&landed), [], "nothing is pressed yet");
+    let lifted = s.frame(vec![touch(0, TouchPhase::End, AT)]);
+    assert_eq!(buttons(&lifted), [(Primary, true)]);
+    let after = s.rest(0.2);
+    assert_eq!(buttons(&after), [(Primary, false)]);
+    assert!(after.contains(&Event::PointerGone), "nothing stays hovered: {after:?}");
+}
+
+#[test]
+fn touch_and_hold_is_a_right_click_and_lifting_adds_no_click() {
+    let mut s = Screen::new(None);
+    let buzzed = Rc::new(Cell::new(0));
+    s.gestures.on_hold = Some(Box::new({
+        let buzzed = buzzed.clone();
+        move || buzzed.set(buzzed.get() + 1)
+    }));
+    s.frame(vec![touch(0, TouchPhase::Start, AT)]);
+    // a finger is never quite still
+    s.frame(vec![touch(0, TouchPhase::Move, AT + vec2(2.0, -3.0))]);
+    let mut seen = s.rest(HOLD_SECS * 0.5);
+    assert_eq!(buttons(&seen), [], "too early");
+    seen = s.rest(HOLD_SECS);
+    assert_eq!(buttons(&seen), [(Secondary, true), (Secondary, false)]);
+    assert_eq!(buzzed.get(), 1);
+    let mut lifted = s.frame(vec![touch(0, TouchPhase::End, AT)]);
+    lifted.extend(s.rest(0.2));
+    assert_eq!(buttons(&lifted), []);
+}
+
+/// A finger that wants to scroll the Edit panel lands on a slider: the slider must not move.
+#[test]
+fn a_finger_moving_up_scrolls_and_presses_nothing() {
+    let mut s = Screen::new(None);
+    let seen = s.swipe(AT, AT - vec2(10.0, 200.0));
+    assert_eq!(buttons(&seen), []);
+    let moved = scrolled(&seen);
+    assert!(moved.y < -150.0 && moved.x == 0.0, "{moved}");
+}
+
+#[test]
+fn a_finger_moving_sideways_drags_from_where_it_landed() {
+    let mut s = Screen::new(None);
+    let mut seen = s.swipe(AT, AT + vec2(100.0, 10.0));
+    seen.extend(s.rest(0.2));
+    assert_eq!(buttons(&seen), [(Primary, true), (Primary, false)]);
+    assert_eq!(scrolled(&seen), Vec2::ZERO);
+    let pressed = seen.iter().find_map(|e| if let Event::PointerButton { pos, pressed: true, .. } = e { Some(*pos) } else { None });
+    assert_eq!(pressed, Some(AT), "the slider under the first touch, not the one the finger has reached");
+}
+
+#[test]
+fn the_photo_is_dragged_in_every_direction_and_the_filmstrip_scrolls_sideways() {
+    let mut photo = Screen::new(Some(Surface::Canvas));
+    let seen = photo.swipe(AT, AT + vec2(5.0, 120.0));
+    assert_eq!((buttons(&seen).first(), scrolled(&seen)), (Some(&(Primary, true)), Vec2::ZERO));
+    let mut film = Screen::new(Some(Surface::Strip));
+    let seen = film.swipe(AT, AT + vec2(-120.0, 5.0));
+    assert_eq!(buttons(&seen), []);
+    assert!(scrolled(&seen).x < -90.0);
+}
+
+/// A brush paints where the finger rests; a menu there would end every stroke that starts slowly.
+#[test]
+fn holding_a_tool_on_the_photo_presses_it() {
+    let mut s = Screen::new(Some(Surface::Paint));
+    s.frame(vec![touch(0, TouchPhase::Start, AT)]);
+    assert_eq!(buttons(&s.rest(HOLD_SECS * 1.5)), [(Primary, true)]);
+    s.frame(vec![touch(0, TouchPhase::End, AT)]);
+    assert_eq!(buttons(&s.rest(0.2)), []);
+}
+
+#[test]
+fn two_fingers_pinch_without_pressing_anything() {
+    let mut s = Screen::new(Some(Surface::Canvas));
+    let other = AT + vec2(80.0, 0.0);
+    let mut seen = s.frame(vec![touch(0, TouchPhase::Start, AT)]);
+    seen.extend(s.frame(vec![touch(1, TouchPhase::Start, other)]));
+    for i in 1..=10 {
+        let apart = vec2(i as f32 * 6.0, 0.0);
+        seen.extend(s.frame(vec![touch(0, TouchPhase::Move, AT - apart), touch(1, TouchPhase::Move, other + apart)]));
+    }
+    // the fingers never lift in the same instant: the one left behind does nothing either
+    seen.extend(s.frame(vec![touch(0, TouchPhase::End, AT)]));
+    seen.extend(s.frame(vec![touch(1, TouchPhase::Move, other + vec2(0.0, 90.0))]));
+    seen.extend(s.frame(vec![touch(1, TouchPhase::End, other)]));
+    seen.extend(s.rest(HOLD_SECS * 2.0));
+    assert_eq!((buttons(&seen), scrolled(&seen)), (vec![], Vec2::ZERO));
+}
+
+/// A second finger that lands during a stroke ends the stroke: no button stays down.
+#[test]
+fn a_second_finger_ends_a_drag() {
+    let mut s = Screen::new(Some(Surface::Canvas));
+    let mut seen = s.frame(vec![touch(0, TouchPhase::Start, AT)]);
+    seen.extend(s.frame(vec![touch(0, TouchPhase::Move, AT + vec2(40.0, 0.0))]));
+    seen.extend(s.frame(vec![touch(1, TouchPhase::Start, AT + vec2(90.0, 0.0))]));
+    seen.extend(s.rest(0.2));
+    assert_eq!(buttons(&seen), [(Primary, true), (Primary, false)]);
+}
+
+#[test]
+fn a_flick_glides_to_a_stop_and_a_finger_stops_it_without_a_click() {
+    let mut s = Screen::new(None);
+    s.swipe(AT, AT - vec2(0.0, 200.0));
+    let glide = scrolled(&s.rest(4.0)).y;
+    assert!(glide < -100.0, "{glide}");
+    assert_eq!(scrolled(&s.rest(1.0)), Vec2::ZERO, "it has stopped");
+
+    s.swipe(AT, AT - vec2(0.0, 200.0));
+    s.rest(0.1);
+    let mut seen = s.frame(vec![touch(0, TouchPhase::Start, AT)]);
+    seen.extend(s.frame(vec![touch(0, TouchPhase::End, AT)]));
+    seen.extend(s.rest(0.3));
+    assert_eq!((buttons(&seen), scrolled(&seen)), (vec![], Vec2::ZERO));
+}
+
+/// Android takes a touch over for its own gesture (Back from the edge, the notification shade).
+#[test]
+fn a_touch_the_system_takes_over_leaves_nothing_pressed() {
+    let mut s = Screen::new(None);
+    let mut seen = s.frame(vec![touch(0, TouchPhase::Start, AT)]);
+    seen.extend(s.frame(vec![touch(0, TouchPhase::Cancel, AT)]));
+    seen.extend(s.rest(0.2));
+    assert_eq!(buttons(&seen), [], "no tap");
+    seen = s.frame(vec![touch(0, TouchPhase::Start, AT)]);
+    seen.extend(s.frame(vec![touch(0, TouchPhase::Move, AT + vec2(60.0, 0.0))]));
+    seen.extend(s.frame(vec![touch(0, TouchPhase::Cancel, AT + vec2(60.0, 0.0))]));
+    seen.extend(s.rest(0.2));
+    assert_eq!(buttons(&seen), [(Primary, true), (Primary, false)], "a drag is let go");
+}
+
+/// The demo library on a phone's screen.
+fn phone(size: [f32; 2]) -> Headless {
+    let mut app = LightcraftApp::new(lightcraft_engine::Session::with_demo(), Services { png: None, ..Default::default() });
+    app.touch = Some(Gestures::default());
+    app.ui.settings.gpu = false;
+    app.ui.left_panel = false;
+    let mut h = Headless::new(app, size, 1.0);
+    for _ in 0..8 {
+        h.step();
+    }
+    h
+}
+
+const UNFOLDED: [f32; 2] = [932.0, 704.0];
+const FOLDED: [f32; 2] = [416.0, 657.0];
+
+fn finger(h: &mut Headless, phase: TouchPhase, pos: Pos2) {
+    h.events.push(touch(0, phase, pos));
+    h.step();
+}
+
+fn tap(h: &mut Headless, pos: Pos2) {
+    finger(h, TouchPhase::Start, pos);
+    finger(h, TouchPhase::End, pos);
+    for _ in 0..6 {
+        h.step();
+    }
+}
+
+fn widget(h: &Headless, id: &str) -> Option<Rect> {
+    h.app.widgets.iter().find(|(w, _)| w == id).map(|(_, r)| *r)
+}
+
+fn shows(h: &Headless, id: &str) -> Rect {
+    widget(h, id).unwrap_or_else(|| panic!("no {id}"))
+}
+
+fn grid(h: &mut Headless) -> Rect {
+    h.app.ui.view = ViewMode::PhotoGrid;
+    h.app.ui.right = crate::state::RightPanel::None;
+    for _ in 0..8 {
+        h.step();
+    }
+    let first = h.app.session.visible_cloned()[0].0;
+    shows(h, &format!("thumb:{first}"))
+}
+
+#[test]
+fn holding_a_photo_in_the_grid_opens_its_menu_and_back_closes_it() {
+    let mut h = phone(UNFOLDED);
+    let photo = grid(&mut h).center();
+    finger(&mut h, TouchPhase::Start, photo);
+    for _ in 0..40 {
+        h.step();
+    }
+    finger(&mut h, TouchPhase::End, photo);
+    for _ in 0..4 {
+        h.step();
+    }
+    let ctx = h.view.ctx.clone();
+    assert!(crate::shortcuts::popup_open(&h.app, &ctx), "the photo's context menu");
+    let mut raw = RawInput::default();
+    assert!(back(&mut h.app, &ctx, &mut raw), "Back is the menu's");
+    h.events.extend(raw.events);
+    for _ in 0..4 {
+        h.step();
+    }
+    assert!(!crate::shortcuts::popup_open(&h.app, &ctx));
+    assert_eq!(h.app.ui.view, ViewMode::PhotoGrid);
+    assert!(!back(&mut h.app, &ctx, &mut RawInput::default()), "nothing left to close: the app is left");
+}
+
+/// Select Several stands in for a held Command key, which a phone doesn't have.
+#[test]
+fn select_several_adds_photos_with_one_tap_each() {
+    let mut h = phone(UNFOLDED);
+    grid(&mut h);
+    h.app.run("view.selectSeveral", serde_json::json!({"on": true})).unwrap();
+    h.app.run("library.select", serde_json::json!({"ids": []})).unwrap();
+    let ids: Vec<u64> = h.app.session.visible_cloned().iter().take(2).map(|id| id.0).collect();
+    for id in &ids {
+        let at = shows(&h, &format!("thumb:{id}")).center();
+        tap(&mut h, at);
+    }
+    let selected: Vec<u64> = h.app.session.selection.iter().map(|id| id.0).collect();
+    assert_eq!(selected.len(), 2, "{selected:?}");
+}
+
+#[test]
+fn a_pinch_resizes_the_grids_thumbnails_and_selects_nothing() {
+    let mut h = phone(UNFOLDED);
+    let at = grid(&mut h).center();
+    let (size, selected) = (h.app.ui.thumb_size, h.app.session.selection.clone());
+    h.events.extend([touch(0, TouchPhase::Start, at), touch(1, TouchPhase::Start, at + vec2(60.0, 0.0))]);
+    h.step();
+    for i in 1..=6 {
+        h.events.push(touch(1, TouchPhase::Move, at + vec2(60.0 + i as f32 * 10.0, 0.0)));
+        h.step();
+    }
+    h.events.extend([touch(0, TouchPhase::End, at), touch(1, TouchPhase::End, at + vec2(120.0, 0.0))]);
+    for _ in 0..4 {
+        h.step();
+    }
+    assert!(h.app.ui.thumb_size > size, "{} from {size}", h.app.ui.thumb_size);
+    assert_eq!(h.app.session.selection, selected);
+}
+
+/// Folded, the photo and a panel don't fit side by side: they share the height, and both stay usable.
+#[test]
+fn a_folded_phone_shows_the_photo_above_the_tools() {
+    let mut h = phone(FOLDED);
+    h.app.ui.view = ViewMode::Detail;
+    h.app.ui.right = crate::state::RightPanel::Edit;
+    for _ in 0..8 {
+        h.step();
+    }
+    let window = Rect::from_min_size(Pos2::ZERO, FOLDED.into());
+    let (photo, tools) = (h.app.canvas_rect.unwrap(), shows(&h, "panel:right_panel"));
+    assert!(photo.bottom() <= tools.top(), "photo {photo}, tools {tools}");
+    assert!(window.contains_rect(photo) && window.contains_rect(tools), "photo {photo}, tools {tools}");
+    assert!(tools.width() >= crate::state::RIGHT_WIDTH.min && photo.width() >= crate::state::RIGHT_WIDTH.min);
+    assert!(photo.height() > 120.0 && tools.height() > 200.0, "photo {photo}, tools {tools}");
+
+    // closing the panel gives the photo the height, and unfolding puts them side by side
+    let saved = h.app.ui.docking.clone();
+    h.app.ui.right = crate::state::RightPanel::None;
+    for _ in 0..8 {
+        h.step();
+    }
+    assert!(h.app.canvas_rect.unwrap().height() > photo.height());
+    h.app.ui.right = crate::state::RightPanel::Edit;
+    h.size = UNFOLDED.into();
+    for _ in 0..8 {
+        h.step();
+    }
+    assert!(h.app.canvas_rect.unwrap().right() <= shows(&h, "panel:right_panel").left());
+    assert_eq!(h.app.ui.docking, saved, "folding changes nothing in the saved layout");
+}
+
+/// The bar's buttons and the search field used to lie on top of each other on a narrow screen.
+#[test]
+fn a_folded_phones_top_bar_overlaps_nothing() {
+    for size in [FOLDED, [704.0, 932.0], UNFOLDED] {
+        let h = phone(size);
+        let bar: Vec<(String, Rect)> = h
+            .app
+            .widgets
+            .iter()
+            .filter(|(id, r)| r.bottom() < 42.0 && (id.starts_with("icon:") || id.starts_with("menu:") || id == "field:search"))
+            .cloned()
+            .collect();
+        for needed in ["icon:sidebar", "icon:back", "field:search", "icon:filter", "icon:import", "icon:share"] {
+            assert!(bar.iter().any(|(id, _)| id == needed), "{size:?}: no {needed} in {bar:?}");
+        }
+        for (i, (a, ra)) in bar.iter().enumerate() {
+            assert!(ra.left() >= 0.0 && ra.right() <= size[0], "{size:?}: {a} {ra}");
+            for (b, rb) in &bar[i + 1..] {
+                assert!(!ra.shrink(1.0).intersects(rb.shrink(1.0)), "{size:?}: {a} {ra} and {b} {rb}");
+            }
+        }
+    }
+}

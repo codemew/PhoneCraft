@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+mod android;
 mod assets;
 mod bench;
 mod ci_affected;
@@ -47,7 +48,8 @@ commands:
                   pack square PNGs (<= 256 px) into a Windows .ico (see packaging/icons.sh)
   layers          enforce the crate dependency layering (plan/architecture.md §3)
   roots           every production crate root carries #![forbid(unsafe_code)] and the six-lint
-                  deny list (AGENTS.md; crates/sysmem is exempt from the forbid only)
+                  deny list (AGENTS.md; crates/sysmem, crates/wincolor and apps/lightcraft-android are exempt from
+                  the forbid only)
   parity [--write]
                   check docs/parity-checklist.md (every cmd:/ctl: id and path it cites exists) and print the
                   Lightroom parity summary; --write refreshes the summary table in the document
@@ -55,6 +57,10 @@ commands:
   web [--serve [port]] [--dev]
                   build the browser app (apps/lightcraft-web) into <target>/web-site/;
                   --serve serves it on http://127.0.0.1:<port> (default 8080)
+  android [--dev | --dist] [--emulator] [--features LIST] [--install]
+                  build the Android app (apps/lightcraft-android) into <target>/android/lightcraft.apk, signed;
+                  needs the Android SDK and NDK (docs/android.md). --emulator builds for an x86_64 emulator
+                  instead of a phone; --install puts it on the phone connected over USB and starts it
   ci [--hardware] [--summary-md] [--quick [--base REF]]
                   fmt --check, clippy -D warnings, heif, test, GPU probe, parity refs, layers, assets, roots, wasm
                   (stops at first failure). Tests run under cargo test (cargo nextest with
@@ -125,6 +131,7 @@ fn main() -> ExitCode {
         Some("parity") => parity::run(&root(), rest.contains(&"--write")),
         Some("wasm") => cmd_wasm(),
         Some("web") => web::run(&rest),
+        Some("android") => android::run(&rest),
         Some("ci") if rest.contains(&"--build-tests") => ci_prebuilt::cmd_build_tests(&root(), &rest),
         Some("ci") => cmd_ci(&rest),
         Some("shard-map") => shard::cmd_shard_map(&rest),

@@ -306,9 +306,12 @@ pub fn section(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens) {
             }
         }
         ui.data_mut(|d| d.insert_temp(mem, name));
-        if app.services.pick_slideshow_templates.is_some() && crate::widgets::text_button(ui, "slideshowTemplateImport", "Import…", false).clicked()
-        {
-            let paths = app.services.pick_slideshow_templates.as_mut().map(|pick| pick()).unwrap_or_default();
+        if app.services.pick_slideshow_templates.is_some() {
+            let clicked = crate::widgets::text_button(ui, "slideshowTemplateImport", "Import…", false).clicked();
+            let request = || crate::pick::PickRequest::files(None, crate::i18n::tr("Files"), &["json"]);
+            let paths = crate::pick::here(app, &ctx, "slideshowTemplateImport", clicked, request, |s| {
+                s.pick_slideshow_templates.as_mut().map(|pick| pick()).unwrap_or_default()
+            });
             for path in paths {
                 act(app, &ctx, "slideshow.templates.import", json!({"path": path}), |r| {
                     crate::i18n::tr_format!("Imported {name}", name = r["name"].as_str().unwrap_or_default())

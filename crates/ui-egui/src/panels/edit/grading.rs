@@ -161,6 +161,7 @@ fn hue_handle(app: &mut LightcraftApp, ui: &mut egui::Ui, h: &HueHandle, eye_pre
     );
     let resp = &target.response;
     crate::widgets::register_response(format!("wheelHue:{}", h.key), h.hit, resp);
+    crate::touch::canvas(ui, h.hit);
     let hue = if h.hue.is_finite() { h.hue } else { 0.0 };
     ui.ctx().accesskit_node_builder(resp.id, |node| node.set_value(format!("{}°", hue.round() as i64)));
     // egui can give the eye the click and the handle the drag from the same press.
@@ -366,6 +367,7 @@ fn grading_wheel(app: &mut LightcraftApp, ui: &mut egui::Ui, d: &DevelopSettings
                 .drag(),
         )
     });
+    crate::touch::canvas(ui, r);
     let resp = target.as_ref().map_or_else(|| ui.response(), |target| target.response.clone());
     let double_clicked = target.as_ref().is_some_and(crate::panels::detail::host::HostOutput::double_clicked);
     // the release of a drag (the framework's response reports no drag_stopped on that pass)

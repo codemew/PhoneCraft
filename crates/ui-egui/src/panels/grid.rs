@@ -440,6 +440,7 @@ fn show_inner(app: &mut LightcraftApp, ui: &mut egui::Ui) {
     }
     let ppp = ui.ctx().pixels_per_point();
     let square = app.ui.view == ViewMode::SquareGrid;
+    pinch(app, ui);
     let target = app.ui.thumb_size;
     let avail_w = ui.available_width() - 8.0;
     let by = resolve_group(app.session.sort.group, target);
@@ -798,6 +799,15 @@ pub struct GridRow {
     pub end: usize,
 }
 
+/// Two fingers pinching the grid resize its thumbnails, as the bottom bar's slider does.
+fn pinch(app: &mut LightcraftApp, ui: &egui::Ui) {
+    let Some(touch) = ui.input(|i| i.multi_touch()).filter(|t| app.touch.is_some() && ui.max_rect().contains(t.center_pos)) else { return };
+    let size = app.ui.thumb_size * touch.zoom_delta;
+    if size.is_finite() {
+        app.ui.thumb_size = size.clamp(crate::state::THUMB_SIZE_MIN, crate::state::THUMB_SIZE_MAX);
+    }
+}
+
 /// The grouping actually shown: `Auto` is days with large thumbnails (`GroupBy::Auto` itself, which
 /// folds neighbouring sparse days of a month under one header), months with medium ones and years
 /// when zoomed far out. An explicit day, month or year is never folded.
@@ -928,7 +938,7 @@ fn group_header(app: &mut LightcraftApp, ui: &mut egui::Ui, run: &DateRun, ids: 
     if resp.is_some_and(|resp| resp.clicked()) {
         let group: Vec<u64> = ids[run.start..(run.start + run.count).min(ids.len())].iter().map(|p| p.0).collect();
         let m = ui.input(|i| i.modifiers);
-        let mode = if m.command || m.shift { "add" } else { "replace" };
+        let mode = if m.command || m.shift || app.select_several { "add" } else { "replace" };
         let _ = app.run("library.select", json!({"ids": group, "mode": mode}));
     }
 }
@@ -1272,6 +1282,19 @@ fn paint_cell_caption(app: &LightcraftApp, p: &egui::Painter, t: &Tokens, photo:
     }
 }
 
+/// What a click on a photo does to the selection: Shift extends the range, Command (or Select Several) adds the photo
+/// or takes it away, and a plain click selects it alone.
+pub(crate) fn click_mode(app: &LightcraftApp, ui: &egui::Ui) -> &'static str {
+    let m = ui.input(|i| i.modifiers);
+    if m.shift {
+        "range"
+    } else if m.command || app.select_several {
+        "toggle"
+    } else {
+        "replace"
+    }
+}
+
 fn cell_interaction(
     app: &mut LightcraftApp,
     ui: &mut egui::Ui,
@@ -1293,14 +1316,7 @@ fn cell_interaction(
         return;
     }
     if resp.clicked() {
-        let m = ui.input(|i| i.modifiers);
-        let mode = if m.shift {
-            "range"
-        } else if m.command {
-            "toggle"
-        } else {
-            "replace"
-        };
+        let mode = click_mode(app, ui);
         let _ = app.run("library.select", json!({"ids": [id.0], "mode": mode}));
     }
     if resp.double_clicked() {
@@ -1865,6 +1881,12 @@ fn context_menu_open_and_edit(app: &mut LightcraftApp, ui: &mut egui::Ui, id: Ph
     }
     if Row::new(crate::i18n::tr("Open in Detail")).show(ui) {
         let _ = app.run("view.detail", json!({}));
+    }
+    // (without a keyboard there is no Command-click)
+    if (app.touch.is_some() || app.select_several)
+        && Row::new(crate::i18n::tr(if app.select_several { "Stop Selecting" } else { "Select Several" })).named("button:contextSelectSeveral").show(ui)
+    {
+        let _ = app.run("view.selectSeveral", json!({}));
     }
     // Photo ▸ Edit In: a copy with this photo's edits, opened in PhotoCraft or another editor
     // (desktop only: the web can't start programs)

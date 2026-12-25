@@ -182,9 +182,10 @@ pub fn settings_tab(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens) {
         .widget("aidefringe:installFile")
         .show(ui);
     // (the desktop app's ONNX picker, shared with AI Denoise)
-    if r.clicked()
-        && let Some(path) = app.services.pick_denoise_model.as_mut().and_then(|f| f(false).into_iter().next())
-    {
+    let picked = crate::pick::file_here(app, ui.ctx(), "aidefringe:installFile", r.clicked(), &["onnx"], |s| {
+        s.pick_denoise_model.as_mut().map(|f| f(false)).unwrap_or_default()
+    });
+    if let Some(path) = picked {
         match app.session.execute("aiDefringe.models.inspect", &json!({"path": path})) {
             Ok(info) => {
                 app.caches.aidefringe.rejected = None;

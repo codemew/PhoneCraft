@@ -181,6 +181,8 @@ pub const UI_COMMANDS: &[UiCommand] = &[
     ("view.cropOverlay", "Cycle Crop Overlay", Some("Shift+O"), "View>Crop Overlay"),
     ("view.cropOverlayOrientation", "Cycle Crop Overlay Orientation", None, "View>Crop Overlay"),
     ("view.back", "Back to Grid", Some("Escape"), ""),
+    // {on?}: clicks add photos to the selection or take them away, for a hand without a keyboard
+    ("view.selectSeveral", "Select Several", None, "Edit"),
     ("tool.done", "Done", Some("Enter"), ""),
     ("view.syncMode", "Folder Scan Mode", None, ""),
     ("view.filterBar", "Filter Bar", Some("Shift+F"), "View"),

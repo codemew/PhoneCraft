@@ -355,8 +355,8 @@ pub(super) fn import_tab(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens)
                 None => drop(ui.label(RichText::new(crate::i18n::tr("Off")).color(t.text))),
             }
             let can = app.services.pick_folder.is_some();
-            if auto_import_button(ui, "button:settingsAutoFolder", "Choose…", can)
-                && let Some(f) = app.services.pick_folder.as_mut().and_then(|f| f())
+            let clicked = auto_import_button(ui, "button:settingsAutoFolder", "Choose…", can);
+            if let Some(f) = crate::pick::folder_here(app, ui.ctx(), "settingsAutoFolder", clicked)
                 && let Err(e) = app.run("library.autoImport", json!({"folder": f}))
             {
                 app.toast(ui.ctx(), e);

@@ -156,6 +156,82 @@ pub fn ask(
     }
 }
 
+/// The paths a button's own dialog answers with, for a "Choose…" whose answer goes into the window
+/// it is in rather than to a command. `clicked`: the button was used in this pass. A host's
+/// synchronous dialog (`now`) answers on the spot; LightCraft's own browser ([`crate::file_browser`])
+/// opens over the window and the answer comes in a later pass, so call this in every pass that draws
+/// the button. `key` is the button's own.
+pub(crate) fn here(
+    app: &mut LightcraftApp,
+    ctx: &egui::Context,
+    key: &'static str,
+    clicked: bool,
+    request: impl FnOnce() -> PickRequest,
+    now: impl FnOnce(&mut Services) -> Vec<String>,
+) -> Vec<String> {
+    if craft::ui::runtime::measure::active(ctx) {
+        return Vec::new(); // nothing done with the answer in a measuring run would last
+    }
+    if app.file_browser.is_none() {
+        return if clicked { now(&mut app.services) } else { Vec::new() };
+    }
+    let asked = if clicked { app.services.picker.as_mut().map(|start| start(request())) } else { None };
+    let Some(browser) = app.file_browser.as_mut() else { return Vec::new() };
+    match asked {
+        Some(Ok(rx)) => {
+            browser.here.retain(|(k, _)| *k != key);
+            browser.here.push((key, rx));
+            ctx.request_repaint();
+        }
+        Some(Err(e)) => log::warn!("{key}: {e}"),
+        None => {}
+    }
+    let Some(at) = browser.here.iter().position(|(k, _)| *k == key) else { return Vec::new() };
+    match browser.here[at].1.try_recv() {
+        Ok(paths) => {
+            browser.here.remove(at);
+            paths
+        }
+        Err(TryRecvError::Empty) => Vec::new(),
+        Err(TryRecvError::Disconnected) => {
+            browser.here.remove(at);
+            Vec::new()
+        }
+    }
+}
+
+/// [`here`] for a folder.
+pub(crate) fn folder_here(app: &mut LightcraftApp, ctx: &egui::Context, key: &'static str, clicked: bool) -> Option<String> {
+    here(
+        app,
+        ctx,
+        key,
+        clicked,
+        || PickRequest::folder(crate::i18n::tr("Choose a Folder")),
+        |s| s.pick_folder.as_mut().and_then(|pick| pick()).into_iter().collect(),
+    )
+    .into_iter()
+    .next()
+}
+
+/// [`here`] for a picture (a logo).
+pub(crate) fn picture_here(app: &mut LightcraftApp, ctx: &egui::Context, key: &'static str, clicked: bool) -> Option<String> {
+    file_here(app, ctx, key, clicked, lightcraft_engine::import::EXTENSIONS, |s| s.pick_files.as_mut().map(|pick| pick()).unwrap_or_default())
+}
+
+/// [`here`] for one file of `extensions`, from the host's dialog `now`.
+pub(crate) fn file_here(
+    app: &mut LightcraftApp,
+    ctx: &egui::Context,
+    key: &'static str,
+    clicked: bool,
+    extensions: &'static [&'static str],
+    now: impl FnOnce(&mut Services) -> Vec<String>,
+) -> Option<String> {
+    let request = || PickRequest::file(crate::i18n::tr("Choose a File"), crate::i18n::tr("Files"), extensions);
+    here(app, ctx, key, clicked, request, now).into_iter().next()
+}
+
 /// Is a dialog for `command` up that was asked for another photo than `id`, or in another library than the open one?
 /// ([`ask`] opens only one dialog per command, so a request for that other photo would be lost.)
 pub fn pending_for_another_photo(app: &LightcraftApp, command: &str, id: u64) -> bool {

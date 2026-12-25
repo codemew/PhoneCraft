@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- `cargo xtask android` fills in the version and links this with aapt2 (docs/android.md). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.codemew.phonecraft">
+
+    <!-- The library and the photos are plain files in shared storage, opened by path. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <!-- Without it Android removes the place a photo was taken at from what the app reads. -->
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+    <!-- The map, lens profiles and models to download, all on request. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <uses-feature android:name="android.hardware.vulkan.level" android:version="1" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <supports-screens android:resizeable="true" android:smallScreens="true" android:normalScreens="true"
+        android:largeScreens="true" android:xlargeScreens="true" />
+
+    <application
+        android:label="LightCraft"
+        android:icon="@mipmap/ic_launcher"
+        android:theme="@style/LightCraft"
+        android:hasCode="false"
+        android:allowBackup="false"
+        android:extractNativeLibs="false"
+        android:resizeableActivity="true">
+        <!-- Every change of the screen is listed: folding, unfolding, turning or resizing the window
+             goes on with the same photo and edit instead of starting the app again. -->
+        <activity
+            android:name="android.app.NativeActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="stateHidden|adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|touchscreen|uiMode|fontScale|locale|layoutDirection|colorMode|mcc|mnc">
+            <meta-data android:name="android.app.lib_name" android:value="lightcraft_android" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

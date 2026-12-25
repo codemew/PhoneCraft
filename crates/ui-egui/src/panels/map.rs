@@ -771,6 +771,7 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
     // 1. Background Map Canvas & Interaction
     let canvas_response = ui.allocate_rect(canvas_rect, Sense::click_and_drag());
     crate::widgets::register(ui, "map:canvas", canvas_rect);
+    crate::touch::canvas(ui, canvas_rect);
     let painter = ui.painter_at(canvas_rect);
     let (w, h) = (f64::from(canvas_rect.width()), f64::from(canvas_rect.height()));
     let local = |p: Pos2| Point::new(f64::from(p.x - canvas_rect.min.x), f64::from(p.y - canvas_rect.min.y));
@@ -2260,6 +2261,7 @@ fn render_left_navigator(
         let mini_w = left_w - 2.0 * gap.item;
         let mini_rect = Rect::from_min_size(pos2(left_rect.left() + gap.item, ui.cursor().top()), vec2(mini_w, nav_h));
         let nav_resp = ui.allocate_rect(mini_rect, Sense::click_and_drag());
+        crate::touch::canvas(ui, mini_rect);
 
         let nav_max = f64::from(app.session.map.effective_source().max_zoom().saturating_sub(2).max(1));
         let nav_zoom = map_ui.navigator_zoom.clamp(1.0, nav_max);

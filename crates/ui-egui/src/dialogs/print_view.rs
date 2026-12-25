@@ -357,8 +357,12 @@ fn templates_section(app: &mut LightcraftApp, ui: &mut Ui, t: &Tokens, pu: &mut 
             }
             run(app, &ctx, "print.template.save", params);
         }
-        if app.services.pick_print_templates.is_some() && text_button(ui, "printTemplateImport", "Import…", false).clicked() {
-            let paths = app.services.pick_print_templates.as_mut().map(|pick| pick()).unwrap_or_default();
+        if app.services.pick_print_templates.is_some() {
+            let clicked = text_button(ui, "printTemplateImport", "Import…", false).clicked();
+            let request = || crate::pick::PickRequest::files(None, crate::i18n::tr("Files"), &[lightcraft_engine::print::template::FILE_EXT]);
+            let paths = crate::pick::here(app, &ctx, "printTemplateImport", clicked, request, |s| {
+                s.pick_print_templates.as_mut().map(|pick| pick()).unwrap_or_default()
+            });
             for path in paths {
                 if let Some(r) = run(app, &ctx, "print.template.import", json!({"path": path, "folder": folder})) {
                     app.toast(&ctx, crate::i18n::tr_format!("Imported {name}", name = r["name"].as_str().unwrap_or_default()));
@@ -1169,6 +1173,7 @@ fn package_cells(
         );
         let resp = out.response.clone();
         crate::widgets::register_response(format!("print:cell:{}", c.id), rect, &resp);
+        crate::touch::canvas(ui, rect);
         if out.clicked() || resp.drag_started() {
             pu.selected = Some(c.id);
         }
@@ -1221,6 +1226,7 @@ fn package_cells(
     );
     let resp = out.response.clone();
     crate::widgets::register_response(format!("print:resize:{}", sel.id), handle, &resp);
+    crate::touch::canvas(ui, handle);
     if resp.drag_started() {
         pu.drag = Some(Drag { cell: sel.id, origin: sel.rect, resize: true, press: press_origin(ui, &resp), total: Vec2::ZERO });
     }

@@ -298,6 +298,7 @@ pub(super) fn curve_editor(app: &mut LightcraftApp, ui: &mut egui::Ui, id: Photo
     let out = live.then(|| host::target(ui, ("curve", &ch), r, host::Target::new(crate::i18n::tr("Tone Curve")).drag()));
     let resp = out.as_ref().map_or_else(|| ui.response(), |out| out.response.clone());
     let double_clicked = out.as_ref().is_some_and(host::HostOutput::double_clicked);
+    crate::touch::canvas(ui, r);
     // the release of a drag (the framework's response reports no drag_stopped on that pass)
     let drag_ended = resp.drag_stopped() || out.as_ref().is_some_and(host::HostOutput::drag_ended);
     if let Some(out) = &out {

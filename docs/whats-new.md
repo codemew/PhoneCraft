@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### LightCraft on Android, for phones that fold
+- LightCraft now builds as an Android app (`docs/android.md`). It works on the photos in the phone's own storage and
+  follows the screen as it is folded, unfolded and turned: unfolded, the photo and the panels are side by side; folded,
+  the photo is above the tools.
+- Tap to click, swipe to scroll, pinch to zoom, and touch and hold for the menu a right-click opens. A swipe that
+  starts on a slider scrolls the panel instead of changing the photo. A sideways swipe goes to the next photo.
+- **Select Several**, in a photo's menu on a touch screen, adds a photo to the selection with each tap.
+- LightCraft has a file and folder window of its own there, with the camera's folder one tap away.
+
 ### Smoother slider drags in large libraries
 - Adjusting exposure now keeps the grid layout, date headers and stack badges in place. LightCraft also
   reuses the photo list and sidebar counts when the edit cannot change them.

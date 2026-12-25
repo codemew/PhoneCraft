@@ -487,9 +487,7 @@ pub fn body(app: &mut LightcraftApp, ui: &mut egui::Ui, dialog: &mut Dialog) {
                 let shown = button.show(ui);
                 register(ui, "button:lightroomLibraryChoose", &shown.response);
                 if !measuring(ui)
-                    && shown.clicked()
-                    && let Some(pick) = app.services.pick_folder.as_mut()
-                    && let Some(d) = pick()
+                    && let Some(d) = crate::pick::folder_here(app, ui.ctx(), "lightroomLibraryChoose", shown.clicked())
                 {
                     *location = d;
                 }

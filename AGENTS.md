@@ -66,7 +66,7 @@ The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119
 LightCraft is a clean-room, open-source, pure-Rust photo library and non-destructive raw developer, native on macOS, Windows and Linux, and on the web through WASM. Sibling projects: pdfcraft, photocraft, vectorcraft, filmcraft.
 
 ### Layout
-L0 `geom`, `color`, `raster`, `fetch`, `sysmem`, `wincolor` -> L1 `raw`, `codecs`, `meta`, `develop`, `denoise-core`, `denoise`, `film`, `inpaint`, `faces`, `geocode`, `slideshow`, `scenes` (demo photos) -> L2 `pipeline`, `lensdb` -> L3 `catalog`, `gpu`, `preview`, `merge`, `segment` -> L4 `engine` -> L5 `ui-egui`, `mcp` -> apps `lightcraft` (desktop), `lightcraft-cli` (render, commands, MCP) and `lightcraft-web`. `testkit` holds test helpers, `xtask` holds the tooling. Nothing below L5 depends on egui, eframe, winit or rfd. Commands live in `crates/engine`; UI-only commands in `crates/ui-egui/src/menus.rs`. Export goes through `lightcraft_engine::export`. Text boxes use `TextField` (`crates/ui-egui/src/widgets/text_field.rs`).
+L0 `geom`, `color`, `raster`, `fetch`, `sysmem`, `wincolor` -> L1 `raw`, `codecs`, `meta`, `develop`, `denoise-core`, `denoise`, `film`, `inpaint`, `faces`, `geocode`, `slideshow`, `scenes` (demo photos) -> L2 `pipeline`, `lensdb` -> L3 `catalog`, `gpu`, `preview`, `merge`, `segment` -> L4 `engine` -> L5 `ui-egui`, `mcp` -> apps `lightcraft` (desktop), `lightcraft-cli` (render, commands, MCP), `lightcraft-web` and `lightcraft-android` (`docs/android.md`; `cargo xtask android` builds the APK). `testkit` holds test helpers, `xtask` holds the tooling. Nothing below L5 depends on egui, eframe, winit or rfd. Commands live in `crates/engine`; UI-only commands in `crates/ui-egui/src/menus.rs`. Export goes through `lightcraft_engine::export`. Text boxes use `TextField` (`crates/ui-egui/src/widgets/text_field.rs`).
 
 ### Checks
 - `cargo xtask ci --quick` runs fmt, clippy and the tests of the packages your branch changed, plus layers, assets, parity and the wasm check when they apply. `cargo xtask ci` is the full run; `cargo xtask layers`, `assets`, `parity`, `roots` and `wasm` run one check.
@@ -76,12 +76,16 @@ L0 `geom`, `color`, `raster`, `fetch`, `sysmem`, `wincolor` -> L1 `raw`, `codecs
 - `cargo xtask roots` checks the `#![deny(clippy::unwrap_used, ...)]` and `#![forbid(unsafe_code)]` crate-root attributes; crates use `[lints] workspace = true`.
 
 ### Paths and conventions
-- `unsafe` is allowed only in `crates/sysmem` and `crates/wincolor`.
+- `unsafe` is allowed only in `crates/sysmem`, `crates/wincolor` and, in `apps/lightcraft-android`, `src/java.rs` (JNI) and the entry point in `src/lib.rs`.
 - Attribution file: `assets/ATTRIBUTION.md`; `cargo xtask assets` checks it. Brand files in `docs/brand/` are trademarks under `docs/brand/LICENSE-brand.txt`.
 - Fonts come from storytold/craft-fonts through `CRAFT_FONTS_DIR`; Inter in `assets/fonts/` is the one font kept here. Releases set `CRAFT_FONTS_REQUIRED=1`.
 - Test corpora: `cargo xtask corpus --download` into the gitignored `corpus/`; shared PSDs are in storytold/photocraft-corpus.
 - Contributor credits: `docs/contributors.md`.
-- `graphify-out/graph.json` is a generated knowledge graph of the code and docs, without test files: `graphify query "<question>"`, `explain` and `path` read it. It can lag `main`, so check answers in the source. Do not edit it by hand; `docs/knowledge-graph.md` says how to refresh it.
+
+### Knowledge graph
+- `graphify-out/graph.json` is a generated graph of the code and docs, without test files. Query it with `graphify query "<question>"`, `explain` and `path`, and check answers in the source. Do not edit it by hand. Details: `docs/knowledge-graph.md`.
+- You MUST refresh it after every change to a function or file, and after merging a PR or `main`, before you call the task done: commit the change, run `GRAPHIFY_BACKEND=none PYTHONHASHSEED=0 graphify update .` in the repository root, then commit `graphify-out/graph.json` on the same branch as its own commit. One refresh covers all the changes of a task; the refresh commit needs none.
+- If `graphify` is missing, install it with `uv tool install "graphifyy[leiden]==0.9.133"`. If the refresh fails, say that the graph is out of date.
 
 ### Running the app
 `cargo run --release -p lightcraft -- --control 7980` starts the app with the control server (`docs/control-protocol.md`); `lightcraft-cli snapshot` renders headless screenshots; `lightcraft-cli mcp` serves MCP (`docs/mcp.md`). Long-running work uses the activity stack (`docs/background-tasks.md`). Status and priorities: `ROADMAP.md`, `docs/gaps.md`, `docs/parity-checklist.md` (tracker maintenance is described there). Its RFC-0052 headless count is computed: a row is `yes` only when every `cmd:` it cites is an engine command (not `UI_COMMANDS`); other rows may carry `` `headless:no` ``/`` `headless:partial` `` plus a `` `reach:` `` (`window`, `os`, `engine-gap`), never `headless:yes`. `plan/` is an optional gitignored notebook.

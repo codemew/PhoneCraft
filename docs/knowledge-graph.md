@@ -33,19 +33,24 @@ line, or one of the listed ids.
 
 ## Refresh
 
+Refresh the graph after every change to a function or file, and after merging a pull request or `main`. Commit the
+change first, because the graph records the commit it was built from in `built_at_commit`, then run:
+
 ```sh
 GRAPHIFY_BACKEND=none PYTHONHASHSEED=0 graphify update .
+git add graphify-out/graph.json
+git commit -m "chore: refresh the knowledge graph"
 ```
 
-This takes about a minute, runs locally and calls no model. Commit `graphify-out/graph.json`; the report
-(`GRAPH_REPORT.md`), the browser view (`graph.html`) and the cache next to it are rebuilt by the same command and
-gitignored. After deleting a lot of code, add `--force`, because graphify refuses to replace a graph with a much
-smaller one.
+This takes under a minute, runs locally and calls no model. The report (`GRAPH_REPORT.md`), the browser view
+(`graph.html`) and the cache next to the graph are rebuilt by the same command and gitignored. After deleting a lot
+of code, add `--force` if graphify refuses to replace the graph with a much smaller one.
 
-Refresh in a commit of its own, not in every pull request: each version adds a few megabytes to the history. The
-graph records the commit it was built from in `built_at_commit`.
+Keep the refresh in a commit of its own, on the same branch as the change. One refresh covers all the changes of a
+task. A small change adds about 0.2 MB to the history.
 
-If a merge conflicts on `graph.json`, take either side and rebuild.
+Two branches that both refresh the graph will conflict on `graph.json`. Take either side, finish the merge and
+refresh again.
 
 ## What is left out
 

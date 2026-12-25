@@ -29,6 +29,7 @@ pub mod dialogs;
 pub mod docking;
 mod drop_overlay;
 pub mod export_task;
+pub mod file_browser;
 mod find_similar;
 mod focus_scan;
 mod frame_rate;
@@ -62,6 +63,7 @@ pub mod tasks;
 pub mod theme;
 mod thumb;
 mod title_bar;
+pub mod touch;
 pub mod widgets;
 pub mod window_place;
 
@@ -215,6 +217,8 @@ pub struct LightcraftApp {
     dock_revealed: Option<docking::Panel>,
     /// The width the last dock pass drew in, `None` before one.
     dock_room: Option<f32>,
+    /// The photo's share of the height where a phone's upright screen stacks the panels under it.
+    dock_share: f32,
     /// The tab to keep in front in a group of columns a narrow window merged: the one the user clicked, or one a
     /// command revealed.
     dock_front: Option<docking::Panel>,
@@ -406,6 +410,13 @@ pub struct LightcraftApp {
     pub(crate) wb_loupe: panels::detail::WbLoupeState,
     /// Space is held over a tool on the photo: the view's hand has the pointer ([`space_hand`]).
     pub space_hand: Option<space_hand::SpaceHand>,
+    /// Set by a host with a touch screen: fingers become taps, touch and hold, scrolls and drags
+    /// ([`touch`]).
+    pub touch: Option<touch::Gestures>,
+    /// Select Several: a click on a photo adds it to the selection or takes it away, as Command-click does.
+    pub select_several: bool,
+    /// The app's own file chooser, on a host whose system has none ([`file_browser::install`]).
+    pub file_browser: Option<file_browser::FileBrowser>,
     /// The brush stroke being painted, as drawn on the photo until it's committed (issue #517).
     pub brush_live: Option<brush_live::LiveStroke>,
     /// What the loupe drew last frame: photo and source ("render", "cached", "embedded", "small",

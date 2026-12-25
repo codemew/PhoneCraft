@@ -132,6 +132,10 @@ impl LightcraftApp {
     /// Then the mouse's Back / Forward buttons are taken out of the input, the host's and the
     /// injected ones alike ([`Self::take_side_buttons`]).
     pub fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        if let Some(touch) = self.touch.as_mut() {
+            let menu_open = crate::shortcuts::menu_open(ctx);
+            touch.translate(ctx, raw, menu_open, |pos| crate::touch::surface_at(ctx, pos));
+        }
         let prefix = self.folder_shortcut_prefix_len.take().unwrap_or(0).min(raw.events.len());
         raw.events.splice(prefix..prefix, std::mem::take(&mut self.after_folder_shortcut));
         self.hold_user_edits(ctx, raw);

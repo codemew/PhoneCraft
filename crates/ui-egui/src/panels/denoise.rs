@@ -445,9 +445,11 @@ fn model_checked(app: &mut LightcraftApp, ctx: &egui::Context, library: u64, che
 fn install_from_file(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, runtime: bool, installing: bool) {
     let can_install = runtime && app.services.pick_denoise_model.is_some();
     let checking = app.tasks.is_running(CHECK_LABEL);
-    if install_button(ui, can_install, installing || checking)
-        && let Some(path) = app.services.pick_denoise_model.as_mut().and_then(|f| f(true).into_iter().next())
-    {
+    let clicked = install_button(ui, can_install, installing || checking);
+    let picked = crate::pick::file_here(app, ui.ctx(), "denoise:installFile", clicked, &["onnx", "dtmodel"], |s| {
+        s.pick_denoise_model.as_mut().map(|f| f(true)).unwrap_or_default()
+    });
+    if let Some(path) = picked {
         check_model(app, path);
     }
     // both appear on their own, away from the focus
@@ -993,7 +995,7 @@ fn pace_for(focused: bool, minimized: bool, worked: f64, moved: f64, watching: b
     }
 }
 
-pub(super) fn mb(bytes: Option<u64>) -> String {
+pub(crate) fn mb(bytes: Option<u64>) -> String {
     match bytes {
         Some(b) if b >= 10_000_000 => tr_format!("{} MB", (b as f64 / 1e6).round() as u64),
         Some(b) if b >= 1_000_000 => tr_format!("{:.1} MB", b as f64 / 1e6),

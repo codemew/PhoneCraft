@@ -789,7 +789,7 @@ impl TabTarget<'_> {
         let mut after = self.layout.clone();
         let region = after.apply_with_permissions(action, permissions).ok().and_then(|_| {
             let room = DockTargets::<Panel>::room(self.ctx, self.dock)?;
-            let specs = specs();
+            let specs = specs(false);
             let spec = |panel: &Panel| specs.spec(panel);
             let protected = |panel: &Panel| permissions(panel).is_protected();
             placed_rect(&after, &[panel], room, &Placing::new(self.sizes, &spec, &protected), self.rtl)
@@ -1283,6 +1283,8 @@ fn command_impl(app: &mut crate::LightcraftApp, reset: bool, params: &Value, ren
 #[derive(Clone, Debug, PartialEq, PlainData)]
 struct Specs {
     language: String,
+    /// The panels are stacked under the photo ([`stacked`]): they can't be moved there.
+    stacked: bool,
 }
 
 impl PanelSpecs<Panel> for Specs {
@@ -1300,7 +1302,8 @@ impl PanelSpecs<Panel> for Specs {
     }
 
     fn permissions(&self, panel: &Panel) -> Permissions {
-        permissions(panel)
+        let permissions = permissions(panel);
+        if self.stacked { permissions.movable(false).floatable(false) } else { permissions }
     }
 }
 
@@ -1427,6 +1430,38 @@ fn fitted(workspace: &Workspace, room: f32, front: Option<Panel>) -> Workspace {
     }
 }
 
+/// The photo's share of the height where the panels are stacked under it, until the person drags the line between.
+pub(crate) const STACK_SHARE: f32 = 0.45;
+
+/// `workspace` on a phone's upright screen, too narrow for the photo beside any panel: the photo above, and under it
+/// every open panel as tabs of one group, `front` (or else Tools) showing. `None` where they fit side by side, and
+/// when no panel is open.
+fn stacked(workspace: &Workspace, room: f32, share: f32, front: Option<Panel>) -> Option<Workspace> {
+    let mut merged = workspace.clone();
+    while let Some(next) = merged_innermost(&merged, None) {
+        merged = next;
+    }
+    if fits_at_minimum(&merged, room) {
+        return None;
+    }
+    let open: Vec<Panel> = [Panel::Library, Panel::Tools, Panel::Presets, Panel::Vectorscope, Panel::Waveform]
+        .into_iter()
+        .filter(|panel| workspace.layout().contains(panel))
+        .collect();
+    let at = |wanted: Panel| open.iter().position(|panel| *panel == wanted);
+    let active = front.and_then(at).or_else(|| at(Panel::Tools)).unwrap_or(0);
+    let panels = Node::tabs(open, active);
+    Some(Workspace::new(Layout::new(Some(split(Axis::Y, SplitSize::Ratio(share), tabs(Panel::Canvas), panels)), Vec::new())))
+}
+
+/// The panels stacked under the photo, when that is how the window draws them: on a touch screen only, as a desktop
+/// window is never that narrow.
+fn stacked_now(app: &crate::LightcraftApp, workspace: &Workspace, room: f32, revealed: Option<Panel>) -> Option<Workspace> {
+    app.touch.as_ref()?;
+    let revealed = revealed.filter(|panel| workspace.layout().contains(panel));
+    stacked(workspace, room, app.dock_share, revealed.or(app.dock_front))
+}
+
 /// `workspace` as the dock draws it in `room` ([`fitted`]), and the tab to keep in front from now on when a panel a
 /// command `revealed` changes it: one the saved layout shows and `front` would leave behind another tab of merged
 /// columns. In a layout that already shows it, or once the panel is closed again, nothing is kept, so a reveal in a
@@ -1450,6 +1485,9 @@ pub(crate) fn drawn_exposed(app: &crate::LightcraftApp, panel: Panel) -> bool {
 /// last pass's width ([`laid_out`]). `None` before there is a workspace.
 pub(crate) fn drawn_workspace(app: &crate::LightcraftApp) -> Option<std::borrow::Cow<'_, Workspace>> {
     let workspace = app.ui.docking.as_ref()?;
+    if let Some(stacked) = app.dock_room.and_then(|room| stacked_now(app, workspace, room, app.dock_revealed)) {
+        return Some(std::borrow::Cow::Owned(stacked));
+    }
     Some(match app.dock_room {
         Some(room) if !fits_at_minimum(workspace, room) => std::borrow::Cow::Owned(laid_out(workspace, room, app.dock_front, app.dock_revealed).0),
         _ => std::borrow::Cow::Borrowed(workspace),
@@ -1471,15 +1509,15 @@ fn shown_workspace(workspace: &DockModel) -> Arc<DockModel> {
     })
 }
 
-/// The spec model in the current interface language, the same one while the language stays.
-fn specs() -> Arc<Tracked<Specs>> {
+/// The spec model in the current interface language, the same one while the language and the arrangement stay.
+fn specs(stacked: bool) -> Arc<Tracked<Specs>> {
     let language = crate::i18n::language().code();
     SPECS.with(|specs| {
         let mut specs = specs.borrow_mut();
-        match specs.as_ref().filter(|kept| kept.language == language) {
+        match specs.as_ref().filter(|kept| kept.language == language && kept.stacked == stacked) {
             Some(kept) => Arc::clone(kept),
             None => {
-                let made = Arc::new(Tracked::new(Specs { language: language.to_owned() }));
+                let made = Arc::new(Tracked::new(Specs { language: language.to_owned(), stacked }));
                 *specs = Some(Arc::clone(&made));
                 made
             }
@@ -1627,7 +1665,12 @@ pub fn show(app: &mut crate::LightcraftApp, ui: &mut egui::Ui) {
     // a panel a command revealed comes to the front of the group this pass merged it into (a screenshot's own draw
     // leaves it for the window's)
     let revealed = if app.drawing_offscreen { app.dock_revealed } else { app.dock_revealed.take() };
-    let (fit, kept) = laid_out(&workspace, room, app.dock_front, revealed);
+    let stack = stacked_now(app, &workspace, room, revealed);
+    let is_stacked = stack.is_some();
+    let (fit, kept) = match stack {
+        Some(fit) => (fit, revealed),
+        None => laid_out(&workspace, room, app.dock_front, revealed),
+    };
     // what [`drawn_exposed`] reads; the logic before this pass measured with the last pass's, so it runs again when
     // they change
     let before = (app.dock_room.map(f32::to_bits), app.dock_front);
@@ -1637,7 +1680,7 @@ pub fn show(app: &mut crate::LightcraftApp, ui: &mut egui::Ui) {
         ui.ctx().request_repaint();
     }
     let shown = shown_workspace(&fit);
-    let specs = specs();
+    let specs = specs(is_stacked);
     // the Info panel's map is this frame's only (`map.state` reports none once it is gone)
     app.mini_map = None;
     // the strip under the histogram says where it is as it draws (a screenshot's own draw leaves the window's)
@@ -1741,7 +1784,19 @@ pub fn show(app: &mut crate::LightcraftApp, ui: &mut egui::Ui) {
     }
     // The area writes nothing itself: the user's changes come back as actions, applied through
     // `ui.dock` as a command's are, then the panel bodies' requests.
-    let actions = if stale_press { Vec::new() } else { output.actions };
+    let mut actions = if stale_press { Vec::new() } else { output.actions };
+    if is_stacked {
+        // the saved layout has no such split, and none of its panels are moved here
+        actions.retain(|action| match action {
+            Action::ResizeSplit { size: SplitSize::Ratio(share), .. } => {
+                app.dock_share = if share.is_finite() { share.clamp(0.2, 0.8) } else { STACK_SHARE };
+                ui.ctx().request_repaint();
+                false
+            }
+            Action::Activate { .. } | Action::Close { .. } => true,
+            _ => false,
+        });
+    }
     for action in actions.into_iter().chain(output.requested) {
         if let Err(error) = serde_json::to_value(action)
             .map_err(|error| error.to_string())
