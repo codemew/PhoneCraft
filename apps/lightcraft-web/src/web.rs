@@ -357,6 +357,7 @@ fn services(
         pick_folder: None,
         // the browser reports prefers-color-scheme to egui
         system_theme: None,
+        ask_for_files: None,
         keep_awake: None,
     }
 }
