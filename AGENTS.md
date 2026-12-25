@@ -81,6 +81,7 @@ L0 `geom`, `color`, `raster`, `fetch`, `sysmem`, `wincolor` -> L1 `raw`, `codecs
 - Fonts come from storytold/craft-fonts through `CRAFT_FONTS_DIR`; Inter in `assets/fonts/` is the one font kept here. Releases set `CRAFT_FONTS_REQUIRED=1`.
 - Test corpora: `cargo xtask corpus --download` into the gitignored `corpus/`; shared PSDs are in storytold/photocraft-corpus.
 - Contributor credits: `docs/contributors.md`.
+- `graphify-out/graph.json` is a generated knowledge graph of the code and docs, without test files: `graphify query "<question>"`, `explain` and `path` read it. It can lag `main`, so check answers in the source. Do not edit it by hand; `docs/knowledge-graph.md` says how to refresh it.
 
 ### Running the app
 `cargo run --release -p lightcraft -- --control 7980` starts the app with the control server (`docs/control-protocol.md`); `lightcraft-cli snapshot` renders headless screenshots; `lightcraft-cli mcp` serves MCP (`docs/mcp.md`). Long-running work uses the activity stack (`docs/background-tasks.md`). Status and priorities: `ROADMAP.md`, `docs/gaps.md`, `docs/parity-checklist.md` (tracker maintenance is described there). Its RFC-0052 headless count is computed: a row is `yes` only when every `cmd:` it cites is an engine command (not `UI_COMMANDS`); other rows may carry `` `headless:no` ``/`` `headless:partial` `` plus a `` `reach:` `` (`window`, `os`, `engine-gap`), never `headless:yes`. `plan/` is an optional gitignored notebook.

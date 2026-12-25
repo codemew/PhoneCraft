@@ -1,0 +1,2 @@
+# ripgrep and similar tools: graph.json is a single line of tens of megabytes.
+/graphify-out/

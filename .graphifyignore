@@ -1,0 +1,11 @@
+# Left out of the graphify knowledge graph (docs/knowledge-graph.md); .gitignore is honoured too.
+# Test files are about 40% of the graph and would push graph.json past GitHub's 50 MB file warning.
+tests/
+tests.rs
+tests_*.rs
+*_tests.rs
+test_*.py
+*-tests.py
+*-tests.ps1
+# Translations of README.md.
+README.*.md

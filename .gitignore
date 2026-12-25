@@ -22,3 +22,7 @@ __pycache__/
 /.nightly-tools
 /.nightly-input
 /craft-i18n
+
+# graphify knowledge graph: only the graph is committed, the rest is rebuilt (docs/knowledge-graph.md)
+/graphify-out/*
+!/graphify-out/graph.json

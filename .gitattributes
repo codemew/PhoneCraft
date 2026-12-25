@@ -1,0 +1,2 @@
+# Generated knowledge graph (docs/knowledge-graph.md): keep it out of diffs and language statistics.
+/graphify-out/graph.json merge=graphify linguist-generated=true -diff
