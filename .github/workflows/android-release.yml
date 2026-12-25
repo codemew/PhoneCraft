@@ -83,11 +83,15 @@ jobs:
         id: plan
         env:
           DRY_RUN: ${{ github.event_name == 'pull_request' || inputs.dry-run }}
-          HAS_KEY: ${{ secrets.ANDROID_KEYSTORE != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE != '' }}
+          HAS_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
           TAG: android-v${{ steps.version.outputs.version }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          missing=()
+          if [ "$HAS_KEYSTORE" != true ]; then missing+=(ANDROID_KEYSTORE); fi
+          if [ "$HAS_PASSWORD" != true ]; then missing+=(ANDROID_KEYSTORE_PASSWORD); fi
           plan=release
           if [ "$DRY_RUN" = true ]; then
             plan=dry-run
@@ -99,8 +103,8 @@ jobs:
             fi
             echo "::notice::$TAG is already published: nothing to do"
             plan=nothing
-          elif [ "$HAS_KEY" != true ]; then
-            echo "::error::Android installs only signed apps, and there is no key: set the secrets ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD (docs/android.md, Releases), or start a dry run"
+          elif [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Android installs only signed apps, and this repository's Actions secrets have no ${missing[*]} (docs/android.md, Releases). A dry run needs none."
             exit 1
           fi
           echo "plan=$plan" >>"$GITHUB_OUTPUT"
