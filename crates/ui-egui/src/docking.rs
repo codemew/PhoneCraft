@@ -1474,6 +1474,18 @@ fn laid_out(workspace: &Workspace, room: f32, front: Option<Panel>, revealed: Op
     }
 }
 
+/// The layout this pass draws in `room`, the tab to keep in front ([`laid_out`]), and whether the panels are stacked
+/// under the photo.
+fn layout_now(app: &crate::LightcraftApp, workspace: &Workspace, room: f32, revealed: Option<Panel>) -> (Workspace, Option<Panel>, bool) {
+    match stacked_now(app, workspace, room, revealed) {
+        Some(stack) => (stack, revealed, true),
+        None => {
+            let (fit, kept) = laid_out(workspace, room, app.dock_front, revealed);
+            (fit, kept, false)
+        }
+    }
+}
+
 /// Whether `panel` shows in the layout the dock would draw now, including the open flyout and any columns
 /// merged at the last pass's width. Before any pass, the saved layout's answer.
 pub(crate) fn drawn_exposed(app: &crate::LightcraftApp, panel: Panel) -> bool {
@@ -1665,12 +1677,7 @@ pub fn show(app: &mut crate::LightcraftApp, ui: &mut egui::Ui) {
     // a panel a command revealed comes to the front of the group this pass merged it into (a screenshot's own draw
     // leaves it for the window's)
     let revealed = if app.drawing_offscreen { app.dock_revealed } else { app.dock_revealed.take() };
-    let stack = stacked_now(app, &workspace, room, revealed);
-    let is_stacked = stack.is_some();
-    let (fit, kept) = match stack {
-        Some(fit) => (fit, revealed),
-        None => laid_out(&workspace, room, app.dock_front, revealed),
-    };
+    let (fit, kept, is_stacked) = layout_now(app, &workspace, room, revealed);
     // what [`drawn_exposed`] reads; the logic before this pass measured with the last pass's, so it runs again when
     // they change
     let before = (app.dock_room.map(f32::to_bits), app.dock_front);

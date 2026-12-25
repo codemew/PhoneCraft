@@ -329,13 +329,16 @@ fn a_folded_phone_shows_the_photo_above_the_tools() {
     assert!(photo.height() > 120.0 && tools.height() > 200.0, "photo {photo}, tools {tools}");
 
     // closing the panel gives the photo the height, and unfolding puts them side by side
-    let saved = h.app.ui.docking.clone();
     h.app.ui.right = crate::state::RightPanel::None;
     for _ in 0..8 {
         h.step();
     }
     assert!(h.app.canvas_rect.unwrap().height() > photo.height());
     h.app.ui.right = crate::state::RightPanel::Edit;
+    for _ in 0..8 {
+        h.step();
+    }
+    let saved = h.app.ui.docking.clone();
     h.size = UNFOLDED.into();
     for _ in 0..8 {
         h.step();
