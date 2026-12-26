@@ -620,7 +620,7 @@ impl Gpu {
             usage: wgpu::BufferUsages::STORAGE,
             mapped_at_creation: false,
         });
-        let max_buffer = limits.max_storage_buffer_binding_size.min(limits.max_buffer_size);
+        let max_buffer = limits.max_storage_buffer_binding_size.min(limits.max_buffer_size).min(addressable(&info, cfg!(target_os = "android")));
         log::info!(
             "gpu: {} ({:?}), {} kernels in {build_ms} ms, buffers ≤ {} MiB{}",
             info.name,
@@ -1031,6 +1031,20 @@ fn limits_override() -> Option<(u64, u64)> {
 
 /// The largest buffer the shaders can index: wgpu's Metal backend hands each binding's size to the bounds checks as a u32, so bytes past 4 GiB read as out of bounds (#5086).
 const SHADER_BUFFER_CAP: u64 = (1 << 32) - wgpu::COPY_BUFFER_ALIGNMENT;
+
+/// The largest buffer (bytes) this adapter's shaders write every pixel of to its own place.
+///
+/// A Galaxy Z Fold 8 (Adreno 840, going by its data sheet) wrote `dst[3 * i]` for pixel `i` of 2²⁴ and up to the place of
+/// pixel `i - 2²⁴`, though it read such pixels right: an exported 24-megapixel photo had its lower part black and lying over
+/// its upper part. Nothing reported it, as every workgroup ran. The same wrap put into the shaders on another driver gives
+/// the same picture. Adapters with the common limit of 128 MiB per binding never get there. So an RGB image in one buffer is
+/// kept to 2²⁴ pixels (192 MiB), and a bigger photo is finished in bands, as on those adapters. That holds for every phone:
+/// a wrong picture costs more than the time, and other phones' drivers have not been tried with such buffers.
+fn addressable(info: &wgpu::AdapterInfo, android: bool) -> u64 {
+    const QUALCOMM: u32 = 0x5143;
+    const RGB_BYTES: u64 = 3 * 4;
+    if android || info.vendor == QUALCOMM || info.name.to_ascii_lowercase().contains("adreno") { RGB_BYTES << 24 } else { u64::MAX }
+}
 
 /// `limits` lowered to [`SHADER_BUFFER_CAP`] (4 GiB, on every backend; a bigger buffer renders on the CPU) and to `cap` ([`limits_override`]: storage binding bytes, buffer bytes).
 fn capped(mut limits: wgpu::Limits, cap: Option<(u64, u64)>) -> wgpu::Limits {
@@ -1503,6 +1517,31 @@ mod tests {
         assert_eq!(super::parse_limits("lots"), None);
         assert_eq!(super::parse_limits("9223372036854775807"), None);
         assert_eq!(super::parse_limits("17592186044416"), None);
+    }
+
+    /// A phone's export of a 24-megapixel photo had its lower part black and lying over its upper part: its shaders write
+    /// pixel 2²⁴ and those after it to the start of the buffer. Such a photo must not go into one buffer there.
+    #[test]
+    fn a_phone_gets_no_image_its_shaders_write_to_the_wrong_place() {
+        let adapter = |vendor: u32, name: &str| {
+            let mut info = wgpu::AdapterInfo::new(wgpu::DeviceType::IntegratedGpu, wgpu::Backend::Vulkan);
+            (info.vendor, info.name) = (vendor, name.to_string());
+            info
+        };
+        let rgb = |pixels: u64| pixels * 12;
+        let (last_right, photo) = (1u64 << 24, 6000 * 4000);
+        for (info, android) in [
+            (adapter(0x5143, "Adreno (TM) 840"), true),
+            // (the same chips in Windows laptops, by vendor or by name)
+            (adapter(0x5143, "Snapdragon X Elite"), false),
+            (adapter(0, "Qualcomm(R) Adreno(TM) X1-85 GPU"), false),
+            // another phone's
+            (adapter(0x13b5, "Mali-G925"), true),
+        ] {
+            let limit = super::addressable(&info, android);
+            assert!(rgb(last_right) <= limit && rgb(last_right + 1) > limit && rgb(photo) > limit, "{}: {limit}", info.name);
+        }
+        assert!(rgb(photo) <= super::addressable(&adapter(0x10de, "NVIDIA GeForce RTX 4060"), false), "a desktop's card keeps its own limit");
     }
 
     /// `LIGHTCRAFT_GPU_LIMITS` caps the window's device as it caps a device of its own (review of

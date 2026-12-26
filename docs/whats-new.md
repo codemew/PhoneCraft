@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Exports of big photos on phones
+- An export of a photo with more than 16.7 megapixels could come out broken on a phone, though it looked right in the
+  app: the lower part black and lying over the upper part. The phone's graphics chip put those pixels in the wrong
+  place. Such photos are now finished in parts. Export the affected ones again: the originals and edits are fine.
+
 ### Every screen shape: phones, foldables and tablets
 - On a phone held upright and less than about 405 points wide, the photo grid was blank, and so was the photo with the
   panels closed. Many phones are, a Galaxy S Ultra too, depending on its display size setting. They show now.

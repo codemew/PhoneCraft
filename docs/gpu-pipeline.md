@@ -396,6 +396,9 @@ cannot vouch for:
   A failed band invalidates the entire result. Different band heights yield identical samples
   for the same preparation. Whole-frame GPU preparation can round differently from CPU
   preparation, so comparisons across that boundary use the CPU/GPU tolerances above.
+  Phones, and Adreno chips anywhere, get at most 192 MiB per buffer whatever they report (`addressable` in
+  `crates/gpu/src/ctx.rs`): a Galaxy Z Fold 8 wrote RGB pixels from number 2²⁴ on to the start of the buffer, which broke
+  exports over 16.7 MP without any error.
   A view's render (with a stage cache) is not banded: it falls back to the CPU render, which
   reuses the cached stages instead of redoing the whole preparation on every slider frame.
   Host memory still scales with the full frame. Oversized diagnostic overlays, a row that cannot fit, or an oversized auxiliary

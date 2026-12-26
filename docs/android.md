@@ -153,6 +153,9 @@ lightcraft-cli snapshot --demo --touch --size 800x1280 --scale 2 -o tablet.png
   background without telling it.
 - An export or a merge runs while the app is on screen, and keeps the screen on. In the background Android may
   pause it, or end the app with it.
+- A photo over 16.7 megapixels is exported in parts, prepared on the processor, so it takes longer than a smaller one
+  (`docs/gpu-pipeline.md`, Limits). If an export ever looks wrong while the app shows the photo right, turn off Settings ▸
+  Performance ▸ **Use the GPU for rendering**, export again, and report it with the phone's model.
 - The second window opens as a floating panel inside the app.
 - Not there: drag and drop from other apps, editing in an external app, adding exports to Apple
   Photos, camera tethering, display profiles, choosing face models or saving slideshow and print templates to a file,
